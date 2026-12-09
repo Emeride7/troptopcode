@@ -1,0 +1,15 @@
+# Configuration minimale pour déployer les Edge Functions avec la CLI Supabase.
+project_id = "troptop-code-benin"
+
+[functions.generate-access-code]
+verify_jwt = true
+
+[functions.redeem-access-code]
+verify_jwt = true
+
+[functions.set-user-status]
+verify_jwt = true
+
+# Appelée par un Database Webhook (pas par un utilisateur) : protégée par WEBHOOK_SECRET.
+[functions.notify-signup]
+verify_jwt = false

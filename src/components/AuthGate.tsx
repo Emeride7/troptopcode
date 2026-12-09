@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useAuth } from "../context/AuthContext";
-import { ADMIN_EMAIL, isFirebaseConfigured } from "../lib/firebase";
+import { ADMIN_EMAIL, isSupabaseConfigured } from "../lib/supabase";
 import { ActivationView } from "./ActivationView";
 import { AuthShell, primaryButtonClass, secondaryButtonClass } from "./AuthShell";
 import { AuthView } from "./AuthView";
+import { PasswordRecoveryView } from "./PasswordRecoveryView";
 
 function AdminVerifyNotice() {
   const { user, sendVerification, refreshUser, logout } = useAuth();
@@ -45,15 +46,15 @@ function AdminVerifyNotice() {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user, loading, isActive } = useAuth();
+  const { user, loading, isActive, recovery } = useAuth();
 
-  if (!isFirebaseConfigured) {
+  if (!isSupabaseConfigured) {
     return (
       <AuthShell
-        title="Configuration Firebase manquante"
-        subtitle="Copiez .env.example vers .env.local et renseignez les clés VITE_FIREBASE_* de votre projet Firebase, puis relancez l'application."
+        title="Configuration Supabase manquante"
+        subtitle="Copiez .env.example vers .env.local et renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY de votre projet Supabase, puis relancez l'application."
       >
-        <p className="text-sm text-slate-600 dark:text-slate-300">Voir FIREBASE_SETUP.md pour la procédure complète.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">Voir SUPABASE_SETUP.md pour la procédure complète.</p>
       </AuthShell>
     );
   }
@@ -69,6 +70,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (!user) return <AuthView />;
+  if (recovery) return <PasswordRecoveryView />;
 
   const isAdminEmail = (user.email ?? "").toLowerCase() === ADMIN_EMAIL;
   if (isAdminEmail && !user.emailVerified) return <AdminVerifyNotice />;

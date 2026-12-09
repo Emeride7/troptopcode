@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { doc, getDocFromServer, setDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { supabase } from "../lib/supabase";
 
 export interface ExamHistoryEntry {
   date: string;
@@ -166,17 +165,19 @@ export function useRevisionProgress(uid: string | null = null) {
   }, []);
 
   const push = useCallback(async () => {
-    if (!db || !uid) return;
+    if (!supabase || !uid) return;
     window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
     if (updatedAtRef.current === 0) updatedAtRef.current = Date.now();
     writeStored(uid, stateRef.current, updatedAtRef.current);
     setSyncStatus(navigator.onLine ? "syncing" : "offline");
     try {
-      await setDoc(doc(db, "progress", uid), {
+      const { error } = await supabase.from("progress").upsert({
+        user_id: uid,
         state: stateRef.current,
-        updatedAt: updatedAtRef.current,
+        updated_at_ms: updatedAtRef.current,
       });
+      if (error) throw error;
       setSyncStatus("synced");
     } catch {
       setSyncStatus(navigator.onLine ? "error" : "offline");
@@ -185,7 +186,7 @@ export function useRevisionProgress(uid: string | null = null) {
 
   // Au démarrage (et au retour du réseau) : compare local / cloud, la version la plus récente gagne.
   useEffect(() => {
-    if (!db || !uid) {
+    if (!supabase || !uid) {
       hydratedRef.current = true;
       return;
     }
@@ -193,9 +194,14 @@ export function useRevisionProgress(uid: string | null = null) {
     const hydrate = async () => {
       if (hydratedRef.current) return;
       try {
-        const snap = await getDocFromServer(doc(db!, "progress", uid));
+        const { data, error } = await supabase!
+          .from("progress")
+          .select("state, updated_at_ms")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (error) throw error;
         if (cancelled) return;
-        const cloud = snap.exists() ? (snap.data() as { state?: unknown; updatedAt?: number }) : null;
+        const cloud = data ? { state: data.state as unknown, updatedAt: Number(data.updated_at_ms) } : null;
         const cloudAt = Number(cloud?.updatedAt) || 0;
         hydratedRef.current = true;
         if (cloud?.state && cloudAt > updatedAtRef.current) {
@@ -221,7 +227,7 @@ export function useRevisionProgress(uid: string | null = null) {
     };
   }, [uid, push]);
 
-  // Thème + sauvegarde locale + envoi différé vers Firebase
+  // Thème + sauvegarde locale + envoi différé vers Supabase
   useEffect(() => {
     const root = document.documentElement;
     if (state.theme === "dark") {

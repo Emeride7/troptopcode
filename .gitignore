@@ -6,7 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
-.firebase/
-firebase-debug.log
-functions/lib/
-functions/node_modules/
+
+.temp/
+supabase/.temp/
+supabase/.branches/

@@ -4,26 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
-import {
-  GoogleAuthProvider,
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  updateProfile,
-  type User,
-} from "firebase/auth";
-import { doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
-import { ADMIN_EMAIL, auth, db, functions } from "../lib/firebase";
+import type { User } from "@supabase/supabase-js";
+import { ADMIN_EMAIL, invokeFunction, supabase } from "../lib/supabase";
 import { friendlyFunctionError } from "../lib/errors";
 
 export type AccountStatus = "pending" | "active" | "revoked";
@@ -32,21 +17,31 @@ export interface UserProfile {
   email: string;
   displayName?: string;
   status: AccountStatus;
-  createdAt?: Timestamp | null;
-  activatedAt?: Timestamp | null;
+  createdAt?: string | null;
+  activatedAt?: string | null;
+}
+
+/** Vue simplifiée de l'utilisateur connecté (indépendante du fournisseur d'authentification). */
+export interface AppUser {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  displayName: string;
 }
 
 interface AuthContextValue {
-  user: User | null;
+  user: AppUser | null;
   profile: UserProfile | null;
   isAdmin: boolean;
   isActive: boolean;
   loading: boolean;
   profileError: string | null;
+  recovery: boolean;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   logout: () => Promise<void>;
   redeemCode: (code: string) => Promise<void>;
   sendVerification: () => Promise<void>;
@@ -55,137 +50,234 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function toAppUser(u: User): AppUser {
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  const name = meta.display_name ?? meta.full_name ?? meta.name ?? "";
+  return {
+    uid: u.id,
+    email: u.email ?? null,
+    emailVerified: Boolean(u.email_confirmed_at),
+    displayName: String(name),
+  };
+}
+
+function sameUser(a: AppUser | null, b: AppUser | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.uid === b.uid && a.email === b.email && a.emailVerified === b.emailVerified && a.displayName === b.displayName;
+}
+
+interface ProfileRow {
+  email: string;
+  display_name: string | null;
+  status: AccountStatus;
+  created_at: string | null;
+  activated_at: string | null;
+}
+
+function mapProfile(row: ProfileRow): UserProfile {
+  return {
+    email: row.email,
+    displayName: row.display_name ?? "",
+    status: row.status,
+    createdAt: row.created_at,
+    activatedAt: row.activated_at,
+  };
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** Redirection après connexion Google / lien email : la page courante (compatible sous-dossier GitHub Pages). */
+const redirectUrl = () => `${window.location.origin}${window.location.pathname}`;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState(false);
   const [version, setVersion] = useState(0);
 
-  const pendingName = useRef<string | null>(null);
-  const creatingFor = useRef<string | null>(null);
+  const applyUser = useCallback((next: AppUser | null) => {
+    setUser((prev) => (sameUser(prev, next) ? prev : next));
+  }, []);
 
   // 1) État de connexion
   useEffect(() => {
-    if (!auth) {
+    if (!supabase) {
       setAuthReady(true);
       return;
     }
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      applyUser(data.session ? toAppUser(data.session.user) : null);
       setAuthReady(true);
     });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      // Ne rien attendre ici (pas d'appel Supabase) : on met seulement l'état à jour.
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+      applyUser(session ? toAppUser(session.user) : null);
+      setAuthReady(true);
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [applyUser]);
+
+  const fetchProfile = useCallback(async (uid: string): Promise<UserProfile | null> => {
+    if (!supabase) return null;
+    const query = supabase
+      .from("profiles")
+      .select("email, display_name, status, created_at, activated_at")
+      .eq("id", uid)
+      .maybeSingle();
+    const timeout = new Promise<never>((_, reject) =>
+      window.setTimeout(() => reject(new Error("timeout")), 10000)
+    );
+    const { data, error } = await Promise.race([Promise.resolve(query), timeout]);
+    if (error) throw error;
+    return data ? mapProfile(data as ProfileRow) : null;
   }, []);
 
-  // 2) Profil Firestore (users/{uid}) : créé en "pending" à la première connexion
+  // 2) Profil (table profiles) : créé automatiquement en "pending" à l'inscription (trigger SQL)
   useEffect(() => {
     setProfileError(null);
-    if (!db || !user) {
+    if (!supabase || !user) {
       setProfile(null);
       setProfileReady(true);
-      creatingFor.current = null;
       return;
     }
+    let cancelled = false;
     setProfileReady(false);
-    const ref = doc(db, "users", user.uid);
-    return onSnapshot(
-      ref,
-      { includeMetadataChanges: true },
-      (snap) => {
-        if (snap.exists()) {
-          setProfile(snap.data() as UserProfile);
-          setProfileReady(true);
-          return;
+    void (async () => {
+      try {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const found = await fetchProfile(user.uid);
+          if (cancelled) return;
+          if (found) {
+            setProfile(found);
+            setProfileReady(true);
+            return;
+          }
+          await sleep(800); // le trigger peut avoir quelques instants de retard
         }
-        setProfile(null);
-        // On ne crée le profil que si le serveur confirme qu'il n'existe pas.
-        if (snap.metadata.fromCache) return;
-        if (creatingFor.current === user.uid) return;
-        creatingFor.current = user.uid;
-        setDoc(ref, {
-          email: user.email ?? "",
-          displayName: (pendingName.current ?? user.displayName ?? "").trim().slice(0, 80),
-          status: "pending",
-          createdAt: serverTimestamp(),
-        }).catch(() => {
-          creatingFor.current = null;
-          setProfileError("Impossible de créer votre profil. Réessayez.");
+        if (!cancelled) {
+          setProfile(null);
           setProfileReady(true);
-        });
-      },
-      () => {
+        }
+      } catch {
+        if (cancelled) return;
+        setProfile(null);
         setProfileError("Impossible de lire votre profil. Vérifiez votre connexion.");
         setProfileReady(true);
       }
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, fetchProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rafraîchit discrètement le profil au retour sur l'onglet tant que le compte n'est pas actif
+  // (l'administrateur a pu l'activer entre-temps).
+  useEffect(() => {
+    if (!user || profile?.status === "active") return;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetchProfile(user.uid)
+        .then((p) => p && setProfile(p))
+        .catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [user, profile?.status, fetchProfile]);
 
   const signUp = useCallback(async (email: string, password: string, displayName: string) => {
-    if (!auth) throw new Error("Firebase non configuré");
-    pendingName.current = displayName;
-    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-    try {
-      await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 80) });
-    } catch {
-      // Non bloquant
-    }
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName.trim().slice(0, 80) } },
+    });
+    if (error) throw error;
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    if (!auth) throw new Error("Firebase non configuré");
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw error;
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
-    if (!auth) throw new Error("Firebase non configuré");
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (err) {
-      if ((err as { code?: string })?.code === "auth/popup-blocked") {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
-    }
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: redirectUrl() },
+    });
+    if (error) throw error;
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
-    if (!auth) throw new Error("Firebase non configuré");
-    await sendPasswordResetEmail(auth, email.trim());
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectUrl() });
+    if (error) throw error;
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    setRecovery(false);
   }, []);
 
   const logout = useCallback(async () => {
-    if (!auth) return;
-    await signOut(auth);
+    setRecovery(false);
+    if (!supabase) return;
+    await supabase.auth.signOut();
   }, []);
 
-  const redeemCode = useCallback(async (code: string) => {
-    if (!functions) throw new Error("Firebase non configuré");
-    try {
-      const fn = httpsCallable<{ code: string }, { ok: boolean }>(functions, "redeemAccessCode");
-      await fn({ code });
-    } catch (err) {
-      throw new Error(friendlyFunctionError(err));
-    }
-  }, []);
+  const redeemCode = useCallback(
+    async (code: string) => {
+      try {
+        await invokeFunction<{ ok: boolean }>("redeem-access-code", { code });
+      } catch (err) {
+        throw new Error(friendlyFunctionError(err));
+      }
+      if (user) {
+        try {
+          const fresh = await fetchProfile(user.uid);
+          if (fresh) setProfile(fresh);
+        } catch {
+          // L'activation a réussi : le profil sera relu au prochain rechargement.
+        }
+      }
+    },
+    [user, fetchProfile]
+  );
 
   const sendVerification = useCallback(async () => {
-    if (auth?.currentUser) await sendEmailVerification(auth.currentUser);
-  }, []);
+    if (!supabase || !user?.email) return;
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: user.email,
+      options: { emailRedirectTo: redirectUrl() },
+    });
+    if (error) throw error;
+  }, [user?.email]);
 
   const refreshUser = useCallback(async () => {
-    if (!auth?.currentUser) return;
-    await auth.currentUser.reload();
-    await auth.currentUser.getIdToken(true);
+    if (!supabase) return;
+    await supabase.auth.refreshSession();
+    const { data } = await supabase.auth.getUser();
+    if (data.user) applyUser(toAppUser(data.user));
     setVersion((v) => v + 1);
-  }, []);
+  }, [applyUser]);
 
   const value = useMemo<AuthContextValue>(() => {
     const email = (user?.email ?? "").toLowerCase();
-    // Le serveur (règles Firestore + Cloud Functions) revérifie ceci : ce n'est qu'un confort d'affichage.
+    // Le serveur (RLS + Edge Functions) revérifie ceci : ce n'est qu'un confort d'affichage.
     const isAdmin = !!user && user.emailVerified && email === ADMIN_EMAIL;
     const isActive = isAdmin || profile?.status === "active";
     return {
@@ -195,18 +287,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isActive,
       loading: !authReady || (!!user && !profileReady),
       profileError,
+      recovery,
       signUp,
       signIn,
       signInWithGoogle,
       resetPassword,
+      updatePassword,
       logout,
       redeemCode,
       sendVerification,
       refreshUser,
     };
-    // `version` force le recalcul après user.reload()
+    // `version` force le recalcul après refreshUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, authReady, profileReady, profileError, version]);
+  }, [user, profile, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

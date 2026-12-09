@@ -55,7 +55,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          // Ne jamais servir index.html à la place des pages d'authentification Firebase (/__/auth/...)
+          // Ne jamais servir index.html à la place des routes techniques (/__/...)
           navigateFallbackDenylist: [/^\/__\//],
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
           runtimeCaching: [

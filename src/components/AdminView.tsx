@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
-import { db, functions } from "../lib/firebase";
+import { invokeFunction, supabase } from "../lib/supabase";
 import { friendlyFunctionError } from "../lib/errors";
 import type { AccountStatus } from "../context/AuthContext";
 
@@ -11,8 +9,17 @@ interface UserRow {
   email: string;
   displayName?: string;
   status: AccountStatus;
-  createdAt?: Timestamp | null;
-  codeGeneratedAt?: Timestamp | null;
+  createdAt?: string | null;
+  codeGeneratedAt?: string | null;
+}
+
+interface ProfileRow {
+  id: string;
+  email: string;
+  display_name: string | null;
+  status: AccountStatus;
+  created_at: string | null;
+  code_generated_at: string | null;
 }
 
 interface GeneratedCode {
@@ -37,9 +44,11 @@ const STATUS_STYLE: Record<AccountStatus, string> = {
   revoked: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
 };
 
-function formatDate(ts?: Timestamp | null) {
-  const d = ts?.toDate?.();
-  return d ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+function formatDate(value?: string | null) {
+  const d = value ? new Date(value) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })
+    : "—";
 }
 
 export function AdminView() {
@@ -54,21 +63,41 @@ export function AdminView() {
   const [generated, setGenerated] = useState<GeneratedCode | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    if (!db) return;
-    const q = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(300));
-    return onSnapshot(
-      q,
-      (snap) => {
-        setRows(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<UserRow, "uid">) })));
-        setLoading(false);
-      },
-      () => {
-        setLoadError("Impossible de charger les comptes. Vérifiez que vous êtes connecté avec le compte administrateur.");
-        setLoading(false);
-      }
-    );
+  const load = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, email, display_name, status, created_at, code_generated_at")
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) {
+      setLoadError("Impossible de charger les comptes. Vérifiez que vous êtes connecté avec le compte administrateur.");
+    } else {
+      setLoadError("");
+      setRows(
+        (data as ProfileRow[]).map((r) => ({
+          uid: r.id,
+          email: r.email,
+          displayName: r.display_name ?? "",
+          status: r.status,
+          createdAt: r.created_at,
+          codeGeneratedAt: r.code_generated_at,
+        }))
+      );
+    }
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 30000);
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [load]);
 
   const counts = useMemo(
     () => ({
@@ -89,17 +118,16 @@ export function AdminView() {
   }, [rows, filter, search]);
 
   const generate = async (row: UserRow) => {
-    if (!functions) return;
     setBusyUid(row.uid);
     setActionError("");
     setCopied(false);
     try {
-      const fn = httpsCallable<
-        { uid: string; sendEmail: boolean },
-        { code: string; expiresAt: number; emailSent: boolean }
-      >(functions, "generateAccessCode");
-      const res = await fn({ uid: row.uid, sendEmail });
-      setGenerated({ uid: row.uid, email: row.email, ...res.data });
+      const res = await invokeFunction<{ code: string; expiresAt: number; emailSent: boolean }>(
+        "generate-access-code",
+        { uid: row.uid, sendEmail }
+      );
+      setGenerated({ uid: row.uid, email: row.email, ...res });
+      void load();
     } catch (err) {
       setActionError(friendlyFunctionError(err));
     } finally {
@@ -108,7 +136,6 @@ export function AdminView() {
   };
 
   const setStatus = async (row: UserRow, status: AccountStatus) => {
-    if (!functions) return;
     const confirmMsg =
       status === "revoked"
         ? `Suspendre l'accès de ${row.email} ?`
@@ -119,8 +146,8 @@ export function AdminView() {
     setBusyUid(row.uid);
     setActionError("");
     try {
-      const fn = httpsCallable<{ uid: string; status: AccountStatus }, { ok: boolean }>(functions, "setUserStatus");
-      await fn({ uid: row.uid, status });
+      await invokeFunction<{ ok: boolean }>("set-user-status", { uid: row.uid, status });
+      void load();
       if (generated?.uid === row.uid) setGenerated(null);
     } catch (err) {
       setActionError(friendlyFunctionError(err));

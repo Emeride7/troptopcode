@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Administrateur : adresse vérifiée uniquement (identique à ADMIN_EMAIL dans functions/src/index.ts)
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'troptoptech@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isActive(uid) {
+      return isAdmin()
+        || (exists(/databases/$(database)/documents/users/$(uid))
+            && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active');
+    }
+
+    // Profil : l'utilisateur lit le sien ; il ne peut le CRÉER qu'en statut "pending".
+    // Toute modification (activation, suspension...) passe par les Cloud Functions.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid || isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'status', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('displayName', '').size() <= 80;
+      allow update, delete: if false;
+    }
+
+    // Codes d'accès : aucun accès depuis l'application (Cloud Functions uniquement).
+    match /accessCodes/{uid} {
+      allow read, write: if false;
+    }
+
+    // Progression : uniquement pour son propriétaire, et seulement si le compte est actif.
+    match /progress/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid && isActive(uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

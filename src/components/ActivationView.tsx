@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ADMIN_EMAIL } from "../lib/supabase";
+import { contactLink } from "../lib/access";
+import { CheckCircle2 } from "lucide-react";
 import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from "./AuthShell";
 
-export function ActivationView() {
+function useActivationForm() {
   const { user, profile, logout, redeemCode, profileError } = useAuth();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,7 +17,7 @@ export function ActivationView() {
     e.preventDefault();
     setError("");
     if (code.replace(/[^a-z0-9]/gi, "").length < 8) {
-      setError("Saisissez le code complet fourni par l'administrateur.");
+      setError("Saisissez le code complet que vous avez reçu.");
       return;
     }
     setBusy(true);
@@ -29,38 +31,65 @@ export function ActivationView() {
     }
   };
 
-  if (revoked) {
+  return { user, profile, logout, profileError, code, setCode, busy, error, revoked, handleSubmit };
+}
+
+export function ActivationView() {
+  const f = useActivationForm();
+  return (
+    <AuthShell title="Accès suspendu" subtitle="L'accès de ce compte a été suspendu.">
+      <a href={`mailto:${ADMIN_EMAIL}`} className={`${secondaryButtonClass} block text-center`}>
+        Contacter l'administrateur
+      </a>
+      <button type="button" onClick={f.logout} className="mt-4 w-full text-center text-sm text-slate-600 hover:underline dark:text-slate-300">
+        Se déconnecter
+      </button>
+    </AuthShell>
+  );
+}
+
+/** Page « Activer mon accès », dans l'application (le mode découverte reste utilisable). */
+export function ActivationPanel({ onDone }: { onDone: () => void }) {
+  const f = useActivationForm();
+  const { isActive, mySchool } = useAuth();
+
+  if (isActive) {
     return (
-      <AuthShell title="Accès suspendu" subtitle="L'accès de ce compte a été suspendu par l'administrateur.">
-        <a href={`mailto:${ADMIN_EMAIL}`} className={`${secondaryButtonClass} block text-center`}>
-          Contacter l'administrateur
-        </a>
-        <button type="button" onClick={logout} className="mt-4 w-full text-center text-sm text-slate-600 hover:underline dark:text-slate-300">
-          Se déconnecter
+      <div className="mx-auto max-w-lg rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center dark:border-emerald-900 dark:bg-emerald-950/30">
+        <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+        <h1 className="mt-3 font-display text-xl font-bold text-slate-900 dark:text-white">Votre accès est activé</h1>
+        {mySchool && (
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Auto-école : {mySchool.name}</p>
+        )}
+        <button
+          type="button"
+          onClick={onDone}
+          className="mt-6 cursor-pointer rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+        >
+          Commencer à réviser
         </button>
-      </AuthShell>
+      </div>
     );
   }
 
   return (
-    <AuthShell
-      title="Activez votre compte"
-      subtitle="Votre compte est créé. Pour accéder à l'application, saisissez le code de connexion que l'administrateur vous communique après paiement."
-    >
-      <p className="mb-4 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-        Compte : <span className="font-medium">{user?.email}</span>
+    <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+      <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white">Activer mon accès complet</h1>
+      <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+        Saisissez le code reçu de votre auto-école, ou de l’administrateur après paiement. Il débloque tous les chapitres,
+        les 5 séries, les examens blancs, les panneaux et le simulateur.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={f.handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
           <label htmlFor="code" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-            Code de connexion
+            Code d’accès
           </label>
           <input
             id="code"
             className={`${inputClass} text-center font-mono text-base uppercase tracking-widest`}
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            value={f.code}
+            onChange={(e) => f.setCode(e.target.value.toUpperCase())}
             maxLength={20}
             autoComplete="off"
             autoCapitalize="characters"
@@ -68,27 +97,32 @@ export function ActivationView() {
             placeholder="TROP-XXXX-XXXX"
           />
         </div>
-        {(error || profileError) && (
+        {(f.error || f.profileError) && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">
-            {error || profileError}
+            {f.error || f.profileError}
           </p>
         )}
-        <button type="submit" disabled={busy} className={primaryButtonClass}>
-          {busy ? "Vérification…" : "Valider le code"}
+        <button type="submit" disabled={f.busy} className={primaryButtonClass}>
+          {f.busy ? "Vérification…" : "Activer mon accès"}
         </button>
       </form>
 
-      <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">
-        Pas encore de code ? Un email de {ADMIN_EMAIL} vous explique la marche à suivre. Après paiement, l'administrateur
-        vous envoie votre code.{" "}
-        <a href={`mailto:${ADMIN_EMAIL}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-          Nous écrire
-        </a>
+      <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-xs leading-relaxed text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        Si ce code vient d’une auto-école, elle pourra voir votre progression : chapitres terminés et scores aux examens
+        blancs. Elle ne voit ni votre mot de passe ni vos autres données.
       </p>
 
-      <button type="button" onClick={logout} className="mt-4 w-full text-center text-sm text-slate-600 hover:underline dark:text-slate-300">
-        Se déconnecter
-      </button>
-    </AuthShell>
+      <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">
+        Pas encore de code ?{" "}
+        <a
+          href={contactLink(f.user?.email)}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        >
+          Demander un code
+        </a>
+      </p>
+    </div>
   );
 }

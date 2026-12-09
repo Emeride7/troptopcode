@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, RotateCcw, Volume2, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Lock, RotateCcw, Volume2, XCircle } from "lucide-react";
 import { EXAM_QUESTIONS, type ExamQuestion } from "../data/questions";
 import { ROAD_SIGNS } from "../data/signs";
 import { speakFrench, stopSpeaking } from "../hooks/useRevisionProgress";
+import { isSeriesFree } from "../lib/access";
+import { LockedView } from "./LockedView";
 import { SignImage } from "./SignImage";
 
 export type ExamPreset =
@@ -18,6 +20,8 @@ interface ExamsViewProps {
   initialPreset: ExamPreset;
   onRecordQuestionOutcome: (questionId: string, isCorrect: boolean) => void;
   onRecordExamResult: (examKey: string, title: string, score: number, total: number) => void;
+  isActive: boolean;
+  onActivate: () => void;
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -67,6 +71,8 @@ export function ExamsView({
   initialPreset,
   onRecordQuestionOutcome,
   onRecordExamResult,
+  isActive,
+  onActivate,
 }: ExamsViewProps) {
   const [activePreset, setActivePreset] = useState<ExamPreset>(initialPreset);
   const [stage, setStage] = useState<"config" | "running" | "finished">(
@@ -216,7 +222,7 @@ export function ExamsView({
             Examens & Séries d’entraînement
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            89 questions officielles réparties en 5 séries, un examen blanc aléatoire et un quiz dynamique sur les panneaux.
+            {EXAM_QUESTIONS.length} questions corrigées réparties en 5 séries, un examen blanc aléatoire et un quiz dynamique sur les panneaux.
           </p>
         </div>
 
@@ -234,7 +240,7 @@ export function ExamsView({
                 Recommandé
               </p>
               <h2 className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
-                Examen blanc
+                Examen blanc {!isActive && <Lock className="ml-1.5 inline h-4 w-4 text-amber-600 dark:text-amber-400" aria-label="Accès complet requis" />}
               </h2>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 20 questions aléatoires · Seuil 14/20
@@ -258,7 +264,7 @@ export function ExamsView({
                 Signalisation
               </p>
               <h2 className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
-                Quiz de panneaux
+                Quiz de panneaux {!isActive && <Lock className="ml-1.5 inline h-4 w-4 text-amber-600 dark:text-amber-400" aria-label="Accès complet requis" />}
               </h2>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 20 panneaux au hasard ({ROAD_SIGNS.length} fiches) · Seuil 14/20
@@ -282,7 +288,7 @@ export function ExamsView({
                 Ciblage
               </p>
               <h2 className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
-                Mes erreurs
+                Mes erreurs {!isActive && <Lock className="ml-1.5 inline h-4 w-4 text-amber-600 dark:text-amber-400" aria-label="Accès complet requis" />}
               </h2>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 Questions ratées jusqu’à maîtrise
@@ -311,7 +317,7 @@ export function ExamsView({
                     Série thématique
                   </p>
                   <h2 className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
-                    Série {n}
+                    Série {n} {!isActive && !isSeriesFree(n) && <Lock className="ml-1.5 inline h-4 w-4 text-amber-600 dark:text-amber-400" aria-label="Accès complet requis" />}
                   </h2>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     {total} questions corrigées
@@ -325,6 +331,19 @@ export function ExamsView({
           })}
         </div>
       </div>
+    );
+  }
+
+  const presetAllowed = isActive || (activePreset.type === "serie" && isSeriesFree(activePreset.index));
+  if (!presetAllowed) {
+    return (
+      <LockedView
+        title="Cet examen est réservé à l’accès complet"
+        description="Le mode découverte donne accès à la série 1. Un code débloque les 5 séries, les examens blancs, le quiz de panneaux et la révision des erreurs."
+        onActivate={onActivate}
+        onBack={() => setActivePreset({ type: "hub" })}
+        backLabel="Retour aux séries"
+      />
     );
   }
 

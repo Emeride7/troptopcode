@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Search, Square, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Search, Square, Volume2 } from "lucide-react";
 import { COURSE_CHAPTERS, type CourseChapter } from "../data/courses";
 import { ROAD_SIGNS } from "../data/signs";
 import { speakFrench, stopSpeaking } from "../hooks/useRevisionProgress";
+import { isChapterFree } from "../lib/access";
+import { LockedView } from "./LockedView";
 import { SignImage } from "./SignImage";
 
 interface CoursesViewProps {
@@ -10,6 +12,8 @@ interface CoursesViewProps {
   initialChapterId: string | null;
   onToggleComplete: (chapterId: string) => void;
   onGoToExams: () => void;
+  isActive: boolean;
+  onActivate: () => void;
 }
 
 export function CoursesView({
@@ -17,14 +21,17 @@ export function CoursesView({
   initialChapterId,
   onToggleComplete,
   onGoToExams,
+  isActive,
+  onActivate,
 }: CoursesViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(initialChapterId);
   const [query, setQuery] = useState("");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
 
+  const lockedSelected = selectedId !== null && !isActive && !isChapterFree(selectedId);
   const activeChapter: CourseChapter | undefined = useMemo(
-    () => COURSE_CHAPTERS.find((c) => c.id === selectedId),
-    [selectedId]
+    () => (lockedSelected ? undefined : COURSE_CHAPTERS.find((c) => c.id === selectedId)),
+    [selectedId, lockedSelected]
   );
 
   const filteredChapters = useMemo(() => {
@@ -44,6 +51,18 @@ export function CoursesView({
     setQuizAnswers({});
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  if (lockedSelected) {
+    return (
+      <LockedView
+        title="Ce chapitre est réservé à l’accès complet"
+        description="Le mode découverte donne accès aux 2 premiers chapitres. Un code débloque les 10 chapitres, les 5 séries et les examens blancs."
+        onActivate={onActivate}
+        onBack={() => setSelectedId(null)}
+        backLabel="Retour aux chapitres"
+      />
+    );
+  }
 
   if (activeChapter) {
     const idx = COURSE_CHAPTERS.findIndex((c) => c.id === activeChapter.id);
@@ -309,7 +328,7 @@ export function CoursesView({
             Cours du Code de la route
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            10 chapitres structurés avec synthèse audio et validation rapide ({completedChapters.length}/
+            {COURSE_CHAPTERS.length} chapitres structurés avec lecture audio et validation rapide ({completedChapters.length}/
             {COURSE_CHAPTERS.length} maîtrisés).
           </p>
         </div>
@@ -337,6 +356,7 @@ export function CoursesView({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredChapters.map((chapter) => {
             const done = completedChapters.includes(chapter.id);
+            const locked = !isActive && !isChapterFree(chapter.id);
             return (
               <button
                 key={chapter.id}
@@ -349,6 +369,12 @@ export function CoursesView({
                     <span className="font-mono">
                       Chapitre {chapter.number} · {chapter.durationMin} min
                     </span>
+                    {locked && (
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Accès complet
+                      </span>
+                    )}
                     {done && (
                       <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -365,7 +391,7 @@ export function CoursesView({
                 </div>
 
                 <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  Ouvrir le chapitre
+                  {locked ? "Voir comment débloquer" : "Ouvrir le chapitre"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </button>

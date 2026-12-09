@@ -33,6 +33,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ADMIN_EMAIL: troptoptech@gmail.com
+          # Facultatif : numéro WhatsApp (chiffres, avec indicatif, ex. 22901XXXXXXXX) pour le bouton « Demander un code »
+          VITE_CONTACT_WHATSAPP: ${{ secrets.VITE_CONTACT_WHATSAPP }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

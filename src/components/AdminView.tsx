@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
 import { invokeFunction, supabase } from "../lib/supabase";
+import { AdminSchools } from "./AdminSchools";
 import { friendlyFunctionError } from "../lib/errors";
 import type { AccountStatus } from "../context/AuthContext";
 
@@ -51,7 +52,7 @@ function formatDate(value?: string | null) {
     : "—";
 }
 
-export function AdminView() {
+function AccountsPanel() {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -303,5 +304,37 @@ export function AdminView() {
         ))}
       </div>
     </section>
+  );
+}
+
+export function AdminView() {
+  const [tab, setTab] = useState<"accounts" | "schools">("accounts");
+  return (
+    <div className="space-y-6">
+      <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
+        {(
+          [
+            ["accounts", "Comptes"],
+            ["schools", "Auto-écoles"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px cursor-pointer border-b-2 px-4 py-2.5 text-sm font-semibold ${
+              tab === id
+                ? "border-emerald-700 text-emerald-800 dark:border-emerald-400 dark:text-emerald-300"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "accounts" ? <AccountsPanel /> : <AdminSchools />}
+    </div>
   );
 }

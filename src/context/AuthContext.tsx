@@ -19,6 +19,12 @@ export interface UserProfile {
   status: AccountStatus;
   createdAt?: string | null;
   activatedAt?: string | null;
+  schoolId?: string | null;
+}
+
+export interface SchoolInfo {
+  id: string;
+  name: string;
 }
 
 /** Vue simplifiée de l'utilisateur connecté (indépendante du fournisseur d'authentification). */
@@ -37,6 +43,10 @@ interface AuthContextValue {
   loading: boolean;
   profileError: string | null;
   recovery: boolean;
+  /** Auto-écoles dont l'utilisateur est le gérant. */
+  managedSchools: SchoolInfo[];
+  /** Auto-école à laquelle l'élève est rattaché (via un code de lot). */
+  mySchool: SchoolInfo | null;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -73,6 +83,7 @@ interface ProfileRow {
   status: AccountStatus;
   created_at: string | null;
   activated_at: string | null;
+  school_id: string | null;
 }
 
 function mapProfile(row: ProfileRow): UserProfile {
@@ -82,6 +93,7 @@ function mapProfile(row: ProfileRow): UserProfile {
     status: row.status,
     createdAt: row.created_at,
     activatedAt: row.activated_at,
+    schoolId: row.school_id,
   };
 }
 
@@ -97,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileReady, setProfileReady] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
+  const [schools, setSchools] = useState<{ id: string; name: string; owner_id: string | null }[]>([]);
   const [version, setVersion] = useState(0);
 
   const applyUser = useCallback((next: AppUser | null) => {
@@ -131,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return null;
     const query = supabase
       .from("profiles")
-      .select("email, display_name, status, created_at, activated_at")
+      .select("email, display_name, status, created_at, activated_at, school_id")
       .eq("id", uid)
       .maybeSingle();
     const timeout = new Promise<never>((_, reject) =>
@@ -193,6 +206,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [user, profile?.status, fetchProfile]);
+
+  // 3) Auto-écoles visibles (la sécurité côté base limite déjà aux siennes : gérée / rattachée)
+  useEffect(() => {
+    if (!supabase || !user || !profileReady) {
+      setSchools([]);
+      return;
+    }
+    let cancelled = false;
+    void supabase
+      .from("schools")
+      .select("id, name, owner_id")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setSchools(error || !data ? [] : (data as { id: string; name: string; owner_id: string | null }[]));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, profileReady, profile?.schoolId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signUp = useCallback(async (email: string, password: string, displayName: string) => {
     if (!supabase) throw new Error("Supabase non configuré");
@@ -280,6 +312,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Le serveur (RLS + Edge Functions) revérifie ceci : ce n'est qu'un confort d'affichage.
     const isAdmin = !!user && user.emailVerified && email === ADMIN_EMAIL;
     const isActive = isAdmin || profile?.status === "active";
+    const managedSchools = schools.filter((x) => x.owner_id === user?.uid).map(({ id, name }) => ({ id, name }));
+    const mine = profile?.schoolId ? schools.find((x) => x.id === profile.schoolId) : undefined;
     return {
       user,
       profile,
@@ -288,6 +322,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: !authReady || (!!user && !profileReady),
       profileError,
       recovery,
+      managedSchools,
+      mySchool: mine ? { id: mine.id, name: mine.name } : null,
       signUp,
       signIn,
       signInWithGoogle,
@@ -300,7 +336,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` force le recalcul après refreshUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification]);
+  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

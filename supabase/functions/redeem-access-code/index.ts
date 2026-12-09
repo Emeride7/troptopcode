@@ -10,6 +10,7 @@ serve(async (req) => {
   const { data, error } = await admin.rpc("redeem_access_code", {
     p_user: user.id,
     p_hash: await hashCode(user.id, normalized),
+    p_code: normalized,
   });
   if (error) throw error;
 
@@ -21,10 +22,10 @@ serve(async (req) => {
       throw new HttpError(404, "Profil introuvable. Reconnectez-vous.");
     case "revoked":
       throw new HttpError(403, "Accès suspendu. Contactez l'administrateur.");
-    case "no_code":
+    case "invalid":
       throw new HttpError(
-        409,
-        "Aucun code n'a encore été généré pour votre compte. L'administrateur vous l'enverra après paiement.",
+        403,
+        "Ce code n'est pas valide. Vérifiez-le, ou demandez-en un à votre auto-école ou à l'administrateur.",
       );
     case "used":
       throw new HttpError(409, "Ce code a déjà été utilisé.");

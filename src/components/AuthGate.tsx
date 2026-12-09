@@ -46,7 +46,7 @@ function AdminVerifyNotice() {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user, loading, isActive, recovery } = useAuth();
+  const { user, loading, profile, recovery } = useAuth();
 
   if (!isSupabaseConfigured) {
     return (
@@ -75,7 +75,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isAdminEmail = (user.email ?? "").toLowerCase() === ADMIN_EMAIL;
   if (isAdminEmail && !user.emailVerified) return <AdminVerifyNotice />;
 
-  if (!isActive) return <ActivationView />;
+  if (profile?.status === "revoked") return <ActivationView />;
 
   return <>{children}</>;
 }

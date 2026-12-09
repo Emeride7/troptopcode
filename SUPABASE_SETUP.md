@@ -27,7 +27,7 @@ Depuis le dossier du projet :
 ```bash
 npx supabase login
 npx supabase link --project-ref <référence>
-npx supabase functions deploy generate-access-code redeem-access-code set-user-status notify-signup
+npx supabase functions deploy generate-access-code redeem-access-code set-user-status create-school generate-school-codes notify-signup
 ```
 Secrets (tous optionnels sauf si vous voulez envoyer les codes par email) :
 ```bash
@@ -54,6 +54,30 @@ Puis **Settings → Pages → Source : GitHub Actions**, et lancez le workflow (
 1. Ouvrez le site, connectez-vous avec Google (`troptoptech@gmail.com`) → onglet **Admin**.
 2. Dans une fenêtre privée, créez un compte de test → il arrive en « En attente ».
 3. Dans Admin, cliquez sur **Générer le code** pour ce compte, saisissez le code côté test → accès ouvert.
+
+## Mise à jour : mode découverte et auto-écoles
+
+**Mode découverte** : tout compte connecté sans code accède gratuitement aux chapitres 00 et 01 et à la série 1 (réglable dans `src/lib/access.ts`). Le reste affiche un écran « Accès complet » avec un bouton pour saisir un code ou en demander un.
+
+**Si votre base existe déjà** (vous aviez exécuté l'ancien `schema.sql`) :
+1. SQL Editor → collez et exécutez `supabase/migrations/002_schools.sql`.
+2. Redéployez les fonctions :
+   ```bash
+   npx supabase functions deploy redeem-access-code set-user-status create-school generate-school-codes
+   ```
+3. (Facultatif) secret GitHub `VITE_CONTACT_WHATSAPP` : votre numéro WhatsApp avec indicatif, sans « + » ni espaces (ex. `22901XXXXXXXX`).
+
+**Si vous partez de zéro** : `schema.sql` contient déjà tout.
+
+**Créer une auto-école** (compte administrateur → Admin → onglet **Auto-écoles**) :
+1. Le gérant crée son compte sur l'application.
+2. Saisissez le nom de l'auto-école et l'email du gérant → **Créer**.
+3. **Générer un lot** (5 à 200 codes, valables 90 jours). Le gérant les retrouve dans « Mon auto-école → Codes » (copie, envoi WhatsApp). Vous pouvez aussi copier ou télécharger le lot en CSV.
+4. Chaque élève crée son compte, saisit son code dans « Activer mon accès » et apparaît dans le tableau de bord du gérant.
+
+**Niveau « Prêt »** (réglable dans `src/lib/readiness.ts`) : au moins 3 examens blancs, moyenne des 3 derniers ≥ 80 % et aucun sous 70 % (seuil de réussite : 14/20). « Presque prêt » : 2 examens blancs ou plus avec une moyenne ≥ 70 %.
+
+L'élève est informé, au moment de l'activation, que son auto-école voit sa progression (chapitres et scores).
 
 ## Dépannage
 | Symptôme | Cause probable |

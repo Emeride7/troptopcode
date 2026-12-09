@@ -140,7 +140,8 @@ export function stopSpeaking() {
   }
 }
 
-export function useRevisionProgress(uid: string | null = null) {
+/** `cloud` : vrai pour les comptes activés (les comptes en mode découverte gardent leur progression sur l'appareil seulement). */
+export function useRevisionProgress(uid: string | null = null, cloud = true) {
   const [initial] = useState(() => {
     const stored = uid ? readStored(uid) : null;
     return {
@@ -165,7 +166,7 @@ export function useRevisionProgress(uid: string | null = null) {
   }, []);
 
   const push = useCallback(async () => {
-    if (!supabase || !uid) return;
+    if (!supabase || !uid || !cloud) return;
     window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
     if (updatedAtRef.current === 0) updatedAtRef.current = Date.now();
@@ -182,10 +183,14 @@ export function useRevisionProgress(uid: string | null = null) {
     } catch {
       setSyncStatus(navigator.onLine ? "error" : "offline");
     }
-  }, [uid]);
+  }, [uid, cloud]);
 
   // Au démarrage (et au retour du réseau) : compare local / cloud, la version la plus récente gagne.
   useEffect(() => {
+    if (!cloud) {
+      hydratedRef.current = false;
+      return;
+    }
     if (!supabase || !uid) {
       hydratedRef.current = true;
       return;
@@ -225,7 +230,7 @@ export function useRevisionProgress(uid: string | null = null) {
       cancelled = true;
       window.removeEventListener("online", hydrate);
     };
-  }, [uid, push]);
+  }, [uid, cloud, push]);
 
   // Thème + sauvegarde locale + envoi différé vers Supabase
   useEffect(() => {

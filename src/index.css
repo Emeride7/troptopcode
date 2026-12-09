@@ -2,6 +2,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* Neutres teintés « bitume vert » : appliqués à toute l'application via les classes slate-* */
+  --color-slate-50: #f4f6f2;
+  --color-slate-100: #e9ede6;
+  --color-slate-200: #d8dfd3;
+  --color-slate-300: #bcc6b7;
+  --color-slate-400: #8c9988;
+  --color-slate-500: #667363;
+  --color-slate-600: #4d5949;
+  --color-slate-700: #3a4537;
+  --color-slate-800: #1f2b23;
+  --color-slate-900: #121c16;
+  --color-slate-950: #0a110d;
+  --color-sign: #f4b400; /* jaune des panneaux de danger : réservé aux alertes et aux repères */
+
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -21,6 +35,16 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sheet-up { animation: sheet-up 180ms ease-out; }
 
 .sign-svg-box svg {
   width: 100%;

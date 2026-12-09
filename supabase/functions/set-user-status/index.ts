@@ -15,7 +15,7 @@ serve(async (req) => {
   if (error) throw error;
   if (!profile) throw new HttpError(404, "Utilisateur introuvable.");
 
-  const patch: Record<string, unknown> = { status };
+  const patch: Record<string, unknown> = { status, redeem_fails: 0 };
   if (status === "active") patch.activated_at = new Date().toISOString();
   const { error: updateError } = await admin.from("profiles").update(patch).eq("id", uid);
   if (updateError) throw updateError;

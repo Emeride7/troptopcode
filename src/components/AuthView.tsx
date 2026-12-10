@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../context/AuthContext";
 import { friendlyAuthError } from "../lib/errors";
 import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from "./AuthShell";
@@ -6,7 +6,9 @@ import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from 
 type Mode = "login" | "signup" | "reset";
 
 export function AuthView() {
-  const { signIn, signUp, signInWithGoogle, resetPassword } = useAuth();
+  const { signIn, signUp, signInWithGoogle, resetPassword, listSchools } = useAuth();
+  const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
+  const [schoolId, setSchoolId] = useState("");
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -14,6 +16,15 @@ export function AuthView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+
+  useEffect(() => {
+    if (mode !== "signup" || schools.length > 0) return;
+    let cancelled = false;
+    void listSchools().then((list) => !cancelled && setSchools(list));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, schools.length, listSchools]);
 
   const switchMode = (m: Mode) => {
     setMode(m);
@@ -32,7 +43,7 @@ export function AuthView() {
     setBusy(true);
     try {
       if (mode === "login") await signIn(email, password);
-      else if (mode === "signup") await signUp(email, password, name);
+      else if (mode === "signup") await signUp(email, password, name, schoolId || null);
       else {
         await resetPassword(email);
         setInfo("Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé.");
@@ -59,7 +70,7 @@ export function AuthView() {
   const title = mode === "login" ? "Connexion" : mode === "signup" ? "Créer un compte" : "Mot de passe oublié";
   const subtitle =
     mode === "signup"
-      ? "Après la création du compte, vous recevrez un email. L'administrateur vous communiquera ensuite votre code de connexion après paiement."
+      ? "Le mode découverte est gratuit. Pour l'accès complet, votre code vous est remis par votre moniteur (si vous choisissez votre auto-école) ou par l'administrateur après paiement."
       : mode === "reset"
         ? "Entrez votre email pour recevoir un lien de réinitialisation."
         : "Connectez-vous pour accéder à votre révision.";
@@ -80,6 +91,31 @@ export function AuthView() {
               autoComplete="name"
               placeholder="Ex. Koffi Mensah"
             />
+          </div>
+        )}
+        {mode === "signup" && schools.length > 0 && (
+          <div>
+            <label htmlFor="school" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Votre auto-école <span className="font-normal text-slate-500">(facultatif)</span>
+            </label>
+            <select
+              id="school"
+              className={inputClass}
+              value={schoolId}
+              onChange={(e) => setSchoolId(e.target.value)}
+            >
+              <option value="">Je ne viens d’aucune auto-école</option>
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            {schoolId && (
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                Votre moniteur vous remettra votre code d’accès. Il pourra voir votre progression.
+              </p>
+            )}
           </div>
         )}
         <div>

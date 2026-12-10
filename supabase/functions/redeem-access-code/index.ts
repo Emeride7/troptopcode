@@ -27,6 +27,13 @@ serve(async (req) => {
         403,
         "Ce code n'est pas valide. Vérifiez-le, ou demandez-en un à votre auto-école ou à l'administrateur.",
       );
+    case "other_school":
+      throw new HttpError(
+        403,
+        "Ce code appartient à une autre auto-école. Demandez votre code à votre moniteur, ou contactez l'administrateur.",
+      );
+    case "reserved":
+      throw new HttpError(403, "Ce code est destiné à un autre élève. Demandez le vôtre à votre moniteur.");
     case "used":
       throw new HttpError(409, "Ce code a déjà été utilisé.");
     case "expired":

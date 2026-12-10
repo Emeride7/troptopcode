@@ -27,7 +27,7 @@ Depuis le dossier du projet :
 ```bash
 npx supabase login
 npx supabase link --project-ref <référence>
-npx supabase functions deploy generate-access-code redeem-access-code set-user-status create-school generate-school-codes notify-signup
+npx supabase functions deploy generate-access-code redeem-access-code set-user-status create-school generate-school-codes assign-school-code notify-signup
 ```
 Secrets (tous optionnels sauf si vous voulez envoyer les codes par email) :
 ```bash
@@ -78,6 +78,25 @@ Puis **Settings → Pages → Source : GitHub Actions**, et lancez le workflow (
 **Niveau « Prêt »** (réglable dans `src/lib/readiness.ts`) : au moins 3 examens blancs, moyenne des 3 derniers ≥ 80 % et aucun sous 70 % (seuil de réussite : 14/20). « Presque prêt » : 2 examens blancs ou plus avec une moyenne ≥ 70 %.
 
 L'élève est informé, au moment de l'activation, que son auto-école voit sa progression (chapitres et scores).
+
+## Mise à jour 3 : choix de l'auto-école, codes réservés à leur auto-école, 300 questions
+
+**Règle** : à l'inscription (ou plus tard, avant activation), l'élève peut choisir son auto-école dans une liste (facultatif).
+- Un élève qui a choisi l'auto-école A ne peut activer que les codes de l'auto-école A. Un code de l'auto-école B est refusé.
+- Un élève sans auto-école peut utiliser un code personnel de l'administrateur ; s'il saisit un code de lot, il est rattaché à cette auto-école.
+- **Vous (administrateur)** pouvez générer un code personnel pour n'importe quel élève (Admin → Comptes → Générer le code) : il est accepté quelle que soit l'auto-école.
+- Le gérant voit, dans « Mon auto-école → En attente », les élèves qui ont choisi son auto-école ; **« Donner un code »** lui attribue un code de son lot, réservé à cet élève (copie ou WhatsApp).
+
+**À faire** (base déjà en place) :
+1. SQL Editor : exécutez `supabase/migrations/003_school_choice.sql`.
+2. Redéployez :
+   ```bash
+   npx supabase functions deploy redeem-access-code assign-school-code
+   ```
+
+**Mode découverte** : en plus des chapitres 00-01 et de la série 1, 27 panneaux (3 par famille) et les 2 premiers scénarios du simulateur sont gratuits (réglable dans `src/lib/access.ts`).
+
+**Questions** : 300 questions réparties en 5 séries de 60 (`src/data/questions.ts` et `src/data/questionsExtra.ts`). Les 211 nouvelles viennent des cours de l'application (135 questions de texte) et du catalogue de panneaux (76 questions illustrées). **Faites-les relire par un moniteur** avant diffusion large.
 
 ## Dépannage
 | Symptôme | Cause probable |

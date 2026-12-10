@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { ADMIN_EMAIL } from "../lib/supabase";
 import { contactLink } from "../lib/access";
 import { CheckCircle2 } from "lucide-react";
+import { useEffect } from "react";
 import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from "./AuthShell";
 
 function useActivationForm() {
@@ -51,7 +52,30 @@ export function ActivationView() {
 /** Page « Activer mon accès », dans l'application (le mode découverte reste utilisable). */
 export function ActivationPanel({ onDone }: { onDone: () => void }) {
   const f = useActivationForm();
-  const { isActive, mySchool } = useAuth();
+  const { isActive, mySchool, listSchools, setMySchool } = useAuth();
+  const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
+  const [schoolBusy, setSchoolBusy] = useState(false);
+  const [schoolError, setSchoolError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void listSchools().then((list) => !cancelled && setSchools(list));
+    return () => {
+      cancelled = true;
+    };
+  }, [listSchools]);
+
+  const changeSchool = async (value: string) => {
+    setSchoolBusy(true);
+    setSchoolError("");
+    try {
+      await setMySchool(value || null);
+    } catch {
+      setSchoolError("Impossible d’enregistrer ce choix. Réessayez.");
+    } finally {
+      setSchoolBusy(false);
+    }
+  };
 
   if (isActive) {
     return (
@@ -79,6 +103,34 @@ export function ActivationPanel({ onDone }: { onDone: () => void }) {
         Saisissez le code reçu de votre auto-école, ou de l’administrateur après paiement. Il débloque tous les chapitres,
         les 5 séries, les examens blancs, les panneaux et le simulateur.
       </p>
+
+      {schools.length > 0 && (
+        <div className="mt-6">
+          <label htmlFor="my-school" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+            Votre auto-école <span className="font-normal text-slate-500">(facultatif)</span>
+          </label>
+          <select
+            id="my-school"
+            className={inputClass}
+            value={mySchool?.id ?? ""}
+            disabled={schoolBusy}
+            onChange={(e) => void changeSchool(e.target.value)}
+          >
+            <option value="">Je ne viens d’aucune auto-école</option>
+            {schools.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          {schoolError && <p role="alert" className="mt-1.5 text-xs text-red-700 dark:text-red-400">{schoolError}</p>}
+          {mySchool && (
+            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+              Demandez votre code à votre moniteur de {mySchool.name}. Un code d’une autre auto-école ne sera pas accepté.
+            </p>
+          )}
+        </div>
+      )}
 
       <form onSubmit={f.handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
@@ -113,14 +165,14 @@ export function ActivationPanel({ onDone }: { onDone: () => void }) {
       </p>
 
       <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">
-        Pas encore de code ?{" "}
+        {mySchool ? "Votre moniteur ne répond pas ?" : "Pas encore de code ?"}{" "}
         <a
           href={contactLink(f.user?.email)}
           target="_blank"
           rel="noreferrer"
           className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
         >
-          Demander un code
+          {mySchool ? "Contacter l’administrateur" : "Demander un code"}
         </a>
       </p>
     </div>

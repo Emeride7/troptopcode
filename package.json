@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "functions:deploy": "supabase functions deploy generate-access-code redeem-access-code set-user-status notify-signup"
+    "functions:deploy": "supabase functions deploy generate-access-code redeem-access-code set-user-status create-school generate-school-codes assign-school-code notify-signup"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

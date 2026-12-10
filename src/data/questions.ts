@@ -1,3 +1,5 @@
+import { EXTRA_QUESTIONS } from "./questionsExtra";
+
 export interface ExamQuestion {
   id: string;
   question: string;
@@ -10,7 +12,7 @@ export interface ExamQuestion {
   signCode?: string;
 }
 
-export const EXAM_QUESTIONS: ExamQuestion[] = [
+const BASE_QUESTIONS: ExamQuestion[] = [
   {
     "id": "q15csqe1",
     "question": "Le nouveau Code de la route du Bénin a été promulgué en novembre 2026 sous le numéro :",
@@ -1316,3 +1318,5 @@ export const EXAM_QUESTIONS: ExamQuestion[] = [
     "seriesId": "serie5"
   }
 ];
+
+export const EXAM_QUESTIONS: ExamQuestion[] = [...BASE_QUESTIONS, ...EXTRA_QUESTIONS];

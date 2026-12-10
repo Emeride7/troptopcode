@@ -1,3 +1,4 @@
+import { FREE_SCENARIOS } from "../lib/access";
 import { useMemo, useState } from "react";
 import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import {
@@ -8,6 +9,8 @@ import {
 } from "../data/simulatorScenarios";
 
 interface SimulatorViewProps {
+  isActive: boolean;
+  onActivate: () => void;
   solvedScenarios: string[];
   onMarkScenarioSolved: (scenarioId: string) => void;
 }
@@ -249,7 +252,8 @@ function IntersectionCanvas({
   );
 }
 
-export function SimulatorView({ solvedScenarios, onMarkScenarioSolved }: SimulatorViewProps) {
+export function SimulatorView({ isActive, onActivate, solvedScenarios, onMarkScenarioSolved }: SimulatorViewProps) {
+  const [lockNotice, setLockNotice] = useState(false);
   const [activeTab, setActiveTab] = useState<"intersections" | "distances" | "alcohol">("intersections");
 
   // Intersection simulator state
@@ -271,6 +275,11 @@ export function SimulatorView({ solvedScenarios, onMarkScenarioSolved }: Simulat
   const scenario = INTERSECTION_SCENARIOS[scenarioIdx];
 
   const handleSelectScenario = (idx: number) => {
+    if (!isActive && idx >= FREE_SCENARIOS) {
+      setLockNotice(true);
+      return;
+    }
+    setLockNotice(false);
     setScenarioIdx(idx);
     setSelectedOrder([]);
     setCheckedStatus("idle");
@@ -396,10 +405,23 @@ export function SimulatorView({ solvedScenarios, onMarkScenarioSolved }: Simulat
                 >
                   Scénario {i + 1}
                   {solved ? " ✓" : ""}
+                  {!isActive && i >= FREE_SCENARIOS ? " 🔒" : ""}
                 </button>
               );
             })}
           </div>
+          {lockNotice && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-slate-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-slate-200">
+              <span>Les scénarios {FREE_SCENARIOS + 1} à {INTERSECTION_SCENARIOS.length} sont réservés à l’accès complet.</span>
+              <button
+                type="button"
+                onClick={onActivate}
+                className="cursor-pointer rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-amber-400 dark:text-slate-950"
+              >
+                Activer mon accès
+              </button>
+            </div>
+          )}
 
           {/* 2-Zone Sandbox */}
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">

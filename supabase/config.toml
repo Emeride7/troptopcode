@@ -16,6 +16,9 @@ verify_jwt = true
 [functions.generate-school-codes]
 verify_jwt = true
 
+[functions.assign-school-code]
+verify_jwt = true
+
 # Appelée par un Database Webhook (pas par un utilisateur) : protégée par WEBHOOK_SECRET.
 [functions.notify-signup]
 verify_jwt = false

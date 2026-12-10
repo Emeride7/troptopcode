@@ -83,8 +83,8 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
   ];
 
   const shortcuts: { view: AppView; title: string; text: string; icon: typeof BookOpen; locked: boolean }[] = [
-    { view: "signs", title: "Panneaux", text: `${ROAD_SIGNS.length} fiches illustrées et flashcards`, icon: TrafficCone, locked: !isActive },
-    { view: "simulator", title: "Simulateur", text: "Priorités, distances d’arrêt, pluie", icon: GaugeIcon, locked: !isActive },
+    { view: "signs", title: "Panneaux", text: `${ROAD_SIGNS.length} fiches illustrées et flashcards`, icon: TrafficCone, locked: false },
+    { view: "simulator", title: "Simulateur", text: "Priorités, distances d’arrêt, pluie", icon: GaugeIcon, locked: false },
     { view: "benin", title: "Infos Bénin", text: "Vitesses, amendes, contrôle du véhicule", icon: Compass, locked: false },
   ];
 
@@ -107,7 +107,7 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
           <div>
             <p className="font-display text-base font-bold text-slate-900 dark:text-white">Mode découverte</p>
             <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
-              {FREE_CHAPTER_IDS.length} chapitres et la série {FREE_SERIES.join(", ")} sont gratuits. Un code débloque tout le reste.
+              {FREE_CHAPTER_IDS.length} chapitres, la série {FREE_SERIES.join(", ")}, un extrait des panneaux et du simulateur sont gratuits. Un code débloque tout le reste.
             </p>
           </div>
           <button

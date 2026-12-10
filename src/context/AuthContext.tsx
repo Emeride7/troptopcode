@@ -47,7 +47,11 @@ interface AuthContextValue {
   managedSchools: SchoolInfo[];
   /** Auto-école à laquelle l'élève est rattaché (via un code de lot). */
   mySchool: SchoolInfo | null;
-  signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  signUp: (email: string, password: string, displayName: string, schoolId?: string | null) => Promise<void>;
+  /** Liste publique des auto-écoles partenaires (nom + id). */
+  listSchools: () => Promise<SchoolInfo[]>;
+  /** Choisit (ou retire) son auto-école, tant que le compte n'est pas activé. */
+  setMySchool: (schoolId: string | null) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -226,15 +230,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.uid, profileReady, profile?.schoolId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const signUp = useCallback(async (email: string, password: string, displayName: string) => {
-    if (!supabase) throw new Error("Supabase non configuré");
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { display_name: displayName.trim().slice(0, 80) } },
-    });
-    if (error) throw error;
+  const signUp = useCallback(
+    async (email: string, password: string, displayName: string, schoolId?: string | null) => {
+      if (!supabase) throw new Error("Supabase non configuré");
+      const { error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { display_name: displayName.trim().slice(0, 80), school_id: schoolId || "" } },
+      });
+      if (error) throw error;
+    },
+    []
+  );
+
+  const listSchools = useCallback(async (): Promise<SchoolInfo[]> => {
+    if (!supabase) return [];
+    const { data, error } = await supabase.rpc("list_schools");
+    if (error || !data) return [];
+    return (data as SchoolInfo[]).map(({ id, name }) => ({ id, name }));
   }, []);
+
+  const setMySchool = useCallback(
+    async (schoolId: string | null) => {
+      if (!supabase) throw new Error("Supabase non configuré");
+      const { error } = await supabase.rpc("set_my_school", { p_school: schoolId });
+      if (error) throw error;
+      if (user) {
+        const fresh = await fetchProfile(user.uid);
+        if (fresh) setProfile(fresh);
+      }
+    },
+    [user, fetchProfile]
+  );
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase non configuré");
@@ -325,6 +352,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       managedSchools,
       mySchool: mine ? { id: mine.id, name: mine.name } : null,
       signUp,
+      listSchools,
+      setMySchool,
       signIn,
       signInWithGoogle,
       resetPassword,
@@ -336,7 +365,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` force le recalcul après refreshUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification]);
+  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification, signUp, listSchools, setMySchool]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

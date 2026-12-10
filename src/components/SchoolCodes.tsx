@@ -6,6 +6,7 @@ export interface SchoolCodeRow {
   expires_at: string;
   used_by: string | null;
   used_at: string | null;
+  reserved_for?: string | null;
   created_at?: string;
 }
 
@@ -63,7 +64,7 @@ export function SchoolCodesList({ codes, schoolName, usersById = {} }: SchoolCod
   const { copied, run } = useCopy();
   const now = Date.now();
   const status = (c: SchoolCodeRow) =>
-    c.used_by ? "used" : new Date(c.expires_at).getTime() < now ? "expired" : "available";
+    c.used_by ? "used" : new Date(c.expires_at).getTime() < now ? "expired" : c.reserved_for ? "reserved" : "available";
   const available = codes.filter((c) => status(c) === "available");
 
   if (codes.length === 0) {
@@ -78,8 +79,8 @@ export function SchoolCodesList({ codes, schoolName, usersById = {} }: SchoolCod
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-slate-600 dark:text-slate-400">
-          <span className="font-semibold text-slate-900 dark:text-white">{available.length}</span> disponible
-          {available.length > 1 ? "s" : ""} sur {codes.length}
+          <span className="font-semibold text-slate-900 dark:text-white">{available.length}</span> à attribuer
+          sur {codes.length}
         </p>
         <button
           type="button"
@@ -97,15 +98,16 @@ export function SchoolCodesList({ codes, schoolName, usersById = {} }: SchoolCod
           const st = status(c);
           return (
             <li key={c.code} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <span className={`font-mono text-sm font-semibold tracking-wider ${st === "available" ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}`}>
+              <span className={`font-mono text-sm font-semibold tracking-wider ${st === "available" || st === "reserved" ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}`}>
                 {formatCode(c.code)}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {st === "used" && `Utilisé par ${usersById[c.used_by ?? ""] ?? "un élève"} · ${fmtDate(c.used_at)}`}
                 {st === "expired" && `Expiré le ${fmtDate(c.expires_at)}`}
+                {st === "reserved" && `Attribué à ${usersById[c.reserved_for ?? ""] ?? "un élève"} · valable jusqu’au ${fmtDate(c.expires_at)}`}
                 {st === "available" && `Valable jusqu’au ${fmtDate(c.expires_at)}`}
               </span>
-              {st === "available" && (
+              {(st === "available" || st === "reserved") && (
                 <span className="ml-auto flex gap-2">
                   <button type="button" className={btn} onClick={() => run(c.code, formatCode(c.code))}>
                     {copied === c.code ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}

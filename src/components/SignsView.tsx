@@ -19,9 +19,12 @@ import {
   type RoadSign,
   type SignCategory,
 } from "../data/signs";
+import { FREE_SIGNS_PER_CATEGORY } from "../lib/access";
 import { SignImage } from "./SignImage";
 
 interface SignsViewProps {
+  isActive: boolean;
+  onActivate: () => void;
   masteredSigns: string[];
   onMarkSignMastered: (signId: string, mastered: boolean) => void;
   onStartSignsQuiz: () => void;
@@ -50,6 +53,8 @@ const PDF_PLANCHES = Array.from({ length: 13 }, (_, idx) => {
 });
 
 export function SignsView({
+  isActive,
+  onActivate,
   masteredSigns,
   onMarkSignMastered,
   onStartSignsQuiz,
@@ -122,9 +127,18 @@ export function SignsView({
     }
   };
 
+  const catalog = useMemo(() => {
+    if (isActive) return ROAD_SIGNS;
+    const seen: Record<string, number> = {};
+    return ROAD_SIGNS.filter((sign) => {
+      seen[sign.category] = (seen[sign.category] ?? 0) + 1;
+      return seen[sign.category] <= FREE_SIGNS_PER_CATEGORY;
+    });
+  }, [isActive]);
+
   const filteredSigns = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ROAD_SIGNS.filter((sign) => {
+    return catalog.filter((sign) => {
       const catOk = category === "all" || sign.category === category;
       if (!catOk) return false;
       if (!q) return true;
@@ -159,8 +173,18 @@ export function SignsView({
             Panneaux de signalisation
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {ROAD_SIGNS.length} panneaux officiels issus de votre catalogue PDF · {masteredSigns.length} acquis.
+            {isActive
+              ? `${ROAD_SIGNS.length} panneaux officiels issus de votre catalogue PDF · ${masteredSigns.length} acquis.`
+              : `Extrait gratuit : ${catalog.length} panneaux sur ${ROAD_SIGNS.length} · ${masteredSigns.length} acquis.`}
           </p>
+          {!isActive && (
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+              <button type="button" onClick={onActivate} className="cursor-pointer font-semibold text-emerald-700 underline dark:text-emerald-400">
+                Activez votre accès
+              </button>{" "}
+              pour voir les {ROAD_SIGNS.length} panneaux et passer le quiz.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -193,6 +217,7 @@ export function SignsView({
             </button>
           </div>
 
+          {isActive && (
           <button
             type="button"
             onClick={() => {
@@ -205,6 +230,7 @@ export function SignsView({
             <FileText className="h-3.5 w-3.5" />
             Voir les planches (13 p.)
           </button>
+          )}
 
           <button
             type="button"

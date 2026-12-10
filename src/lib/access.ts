@@ -4,6 +4,11 @@ import { ADMIN_EMAIL } from "./supabase";
 export const FREE_CHAPTER_IDS: readonly string[] = ["ch-00", "ch-01"];
 export const FREE_SERIES: readonly number[] = [1];
 
+/** Extrait gratuit du simulateur : nombre de scénarios d'intersection accessibles. */
+export const FREE_SCENARIOS = 2;
+/** Extrait gratuit des panneaux : nombre de panneaux par famille. */
+export const FREE_SIGNS_PER_CATEGORY = 3;
+
 export const isChapterFree = (chapterId: string) => FREE_CHAPTER_IDS.includes(chapterId);
 export const isSeriesFree = (index: number) => FREE_SERIES.includes(index);
 

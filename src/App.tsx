@@ -6,7 +6,6 @@ import { CoursesView } from "./components/CoursesView";
 import { DashboardView } from "./components/DashboardView";
 import { ExamsView, type ExamPreset } from "./components/ExamsView";
 import { BottomNav, Header, type AppView } from "./components/Header";
-import { LockedView } from "./components/LockedView";
 import { OfflineIndicator } from "./components/PWAInstallButton";
 import { SchoolView } from "./components/SchoolView";
 import { SignsView } from "./components/SignsView";
@@ -128,35 +127,24 @@ export default function App() {
           />
         )}
 
-        {currentView === "signs" &&
-          (isActive ? (
-            <SignsView
-              masteredSigns={state.masteredSigns}
-              onMarkSignMastered={markSignMastered}
-              onStartSignsQuiz={() => openExam({ type: "signs" })}
-            />
-          ) : (
-            <LockedView
-              title="Les panneaux sont réservés à l’accès complet"
-              description="Fiches illustrées, flashcards et quiz de panneaux : un code d’accès débloque toute la signalisation."
-              onActivate={goActivate}
-              onBack={() => navigateTo("home")}
-              backLabel="Retour à l’accueil"
-            />
-          ))}
+        {currentView === "signs" && (
+          <SignsView
+            isActive={isActive}
+            onActivate={goActivate}
+            masteredSigns={state.masteredSigns}
+            onMarkSignMastered={markSignMastered}
+            onStartSignsQuiz={() => openExam({ type: "signs" })}
+          />
+        )}
 
-        {currentView === "simulator" &&
-          (isActive ? (
-            <SimulatorView solvedScenarios={state.solvedScenarios} onMarkScenarioSolved={markScenarioSolved} />
-          ) : (
-            <LockedView
-              title="Le simulateur est réservé à l’accès complet"
-              description="Priorités aux intersections, distances d’arrêt et effet de la pluie : un code d’accès débloque le simulateur."
-              onActivate={goActivate}
-              onBack={() => navigateTo("home")}
-              backLabel="Retour à l’accueil"
-            />
-          ))}
+        {currentView === "simulator" && (
+          <SimulatorView
+            isActive={isActive}
+            onActivate={goActivate}
+            solvedScenarios={state.solvedScenarios}
+            onMarkScenarioSolved={markScenarioSolved}
+          />
+        )}
 
         {currentView === "exams" && (
           <ExamsView

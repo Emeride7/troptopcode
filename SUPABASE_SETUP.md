@@ -98,6 +98,16 @@ L'élève est informé, au moment de l'activation, que son auto-école voit sa p
 
 **Questions** : 300 questions réparties en 5 séries de 60 (`src/data/questions.ts` et `src/data/questionsExtra.ts`). Les 211 nouvelles viennent des cours de l'application (135 questions de texte) et du catalogue de panneaux (76 questions illustrées). **Faites-les relire par un moniteur** avant diffusion large.
 
+## Mise à jour 4 : suivi, WhatsApp, notifications, relance
+
+Voir `MISE_A_JOUR.md` pour les étapes dans l'ordre. En résumé :
+- **Email « compte actif »** à l'élève dès que vous activez son compte (lien complet de l'application, bouton + adresse en toutes lettres).
+- **Notification admin** (barre de notification, sans son) à chaque nouveau membre, avec le nombre en attente ; un clic ouvre l'onglet Admin.
+- **Compteur** « à valider » dans l'onglet Admin, sur la cloche, et sur « Plus » dans la barre du bas, avec un **aperçu** (nom, email, WhatsApp, auto-école) avant de générer le code.
+- **WhatsApp facultatif** à l'inscription (ou plus tard dans « Activer mon accès ») : le bouton d'envoi du code ouvre directement la conversation.
+- **En ligne / dernière connexion** de chaque compte dans l'onglet Admin.
+- **Relance par email** après 2 jours d'absence (une seule fois par absence, désactivable par l'élève dans son menu).
+
 ## Dépannage
 | Symptôme | Cause probable |
 |---|---|

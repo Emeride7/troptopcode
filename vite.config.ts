@@ -54,6 +54,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['push-sw.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           // Ne jamais servir index.html à la place des routes techniques (/__/...)
           navigateFallbackDenylist: [/^\/__\//],

@@ -20,6 +20,8 @@ export interface UserProfile {
   createdAt?: string | null;
   activatedAt?: string | null;
   schoolId?: string | null;
+  phone?: string;
+  remindersEnabled?: boolean;
 }
 
 export interface SchoolInfo {
@@ -47,11 +49,13 @@ interface AuthContextValue {
   managedSchools: SchoolInfo[];
   /** Auto-école à laquelle l'élève est rattaché (via un code de lot). */
   mySchool: SchoolInfo | null;
-  signUp: (email: string, password: string, displayName: string, schoolId?: string | null) => Promise<void>;
+  signUp: (email: string, password: string, displayName: string, schoolId?: string | null, phone?: string) => Promise<void>;
   /** Liste publique des auto-écoles partenaires (nom + id). */
   listSchools: () => Promise<SchoolInfo[]>;
   /** Choisit (ou retire) son auto-école, tant que le compte n'est pas activé. */
   setMySchool: (schoolId: string | null) => Promise<void>;
+  /** Active ou coupe les rappels de révision par email. */
+  setMyReminders: (enabled: boolean) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -88,6 +92,8 @@ interface ProfileRow {
   created_at: string | null;
   activated_at: string | null;
   school_id: string | null;
+  phone: string | null;
+  reminders_enabled: boolean | null;
 }
 
 function mapProfile(row: ProfileRow): UserProfile {
@@ -98,6 +104,8 @@ function mapProfile(row: ProfileRow): UserProfile {
     createdAt: row.created_at,
     activatedAt: row.activated_at,
     schoolId: row.school_id,
+    phone: row.phone ?? "",
+    remindersEnabled: row.reminders_enabled ?? true,
   };
 }
 
@@ -148,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return null;
     const query = supabase
       .from("profiles")
-      .select("email, display_name, status, created_at, activated_at, school_id")
+      .select("email, display_name, status, created_at, activated_at, school_id, phone, reminders_enabled")
       .eq("id", uid)
       .maybeSingle();
     const timeout = new Promise<never>((_, reject) =>
@@ -231,12 +239,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.uid, profileReady, profile?.schoolId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signUp = useCallback(
-    async (email: string, password: string, displayName: string, schoolId?: string | null) => {
+    async (email: string, password: string, displayName: string, schoolId?: string | null, phone?: string) => {
       if (!supabase) throw new Error("Supabase non configuré");
       const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { display_name: displayName.trim().slice(0, 80), school_id: schoolId || "" } },
+        options: { data: { display_name: displayName.trim().slice(0, 80), school_id: schoolId || "", phone: (phone ?? "").replace(/[^0-9+]/g, "").slice(0, 20) } },
       });
       if (error) throw error;
     },
@@ -249,6 +257,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error || !data) return [];
     return (data as SchoolInfo[]).map(({ id, name }) => ({ id, name }));
   }, []);
+
+  const setMyReminders = useCallback(
+    async (enabled: boolean) => {
+      if (!supabase) throw new Error("Supabase non configuré");
+      const { error } = await supabase.rpc("set_my_reminders", { p_enabled: enabled });
+      if (error) throw error;
+      setProfile((p) => (p ? { ...p, remindersEnabled: enabled } : p));
+    },
+    []
+  );
 
   const setMySchool = useCallback(
     async (schoolId: string | null) => {
@@ -354,6 +372,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       listSchools,
       setMySchool,
+      setMyReminders,
       signIn,
       signInWithGoogle,
       resetPassword,
@@ -365,7 +384,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` force le recalcul après refreshUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification, signUp, listSchools, setMySchool]);
+  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification, signUp, listSchools, setMySchool, setMyReminders]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

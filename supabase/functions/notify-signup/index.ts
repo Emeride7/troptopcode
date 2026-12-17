@@ -2,20 +2,51 @@
 // À brancher via Supabase > Database > Webhooks (table "profiles", évènement INSERT),
 // avec l'en-tête HTTP  x-webhook-secret: <valeur de WEBHOOK_SECRET>.
 import {
-  ADMIN_EMAIL, APP_NAME, APP_URL, canSendMail, esc, HttpError, layout, sendMail, serve,
+  admin, ADMIN_EMAIL, APP_NAME, APP_URL, canSendMail, esc, HttpError, layout, sendMail, serve,
 } from "../_shared/common.ts";
+
+import webpush from "npm:web-push@3.6.7";
+
+/** Notification (sans son) vers tous les appareils de l'administrateur abonnés. */
+async function pushAdmin(title: string, body: string) {
+  const pub = Deno.env.get("VAPID_PUBLIC_KEY"), priv = Deno.env.get("VAPID_PRIVATE_KEY");
+  if (!pub || !priv) return;
+  webpush.setVapidDetails(`mailto:${ADMIN_EMAIL}`, pub, priv);
+  const { data } = await admin.from("push_subscriptions").select("endpoint, sub");
+  const payload = JSON.stringify({ title, body, url: `${APP_URL.replace(/\/?$/, "/")}#admin` });
+  for (const row of data ?? []) {
+    try {
+      await webpush.sendNotification(row.sub, payload);
+    } catch (err) {
+      const code = (err as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+      else console.error("Push non envoyé", err);
+    }
+  }
+}
 
 serve(async (req) => {
   const secret = Deno.env.get("WEBHOOK_SECRET");
   if (!secret || req.headers.get("x-webhook-secret") !== secret) throw new HttpError(401, "Non autorisé.");
-  if (!canSendMail()) return { ok: true, skipped: "GMAIL_APP_PASSWORD non défini" };
-
   const payload = await req.json().catch(() => ({}));
-  const record = (payload?.record ?? {}) as { email?: string; display_name?: string };
+  const record = (payload?.record ?? {}) as { email?: string; display_name?: string; phone?: string; school_id?: string };
   const email = String(record.email ?? "").trim();
   if (!email || email.toLowerCase() === ADMIN_EMAIL) return { ok: true };
   const name = String(record.display_name ?? "").trim();
   const appUrl = APP_URL;
+  const phone = String(record.phone ?? "").trim();
+  let schoolName = "";
+  if (record.school_id) {
+    const { data: school } = await admin.from("schools").select("name").eq("id", record.school_id).maybeSingle();
+    schoolName = String(school?.name ?? "");
+  }
+  const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("status", "pending");
+  const waiting = count ?? 1;
+  await pushAdmin(
+    "Nouveau membre à valider",
+    `${name || email}${schoolName ? ` · ${schoolName}` : ""} — ${waiting} en attente`,
+  );
+  if (!canSendMail()) return { ok: true, skipped: "GMAIL_APP_PASSWORD non défini" };
   const hello = name ? `Bonjour ${esc(name)},` : "Bonjour,";
 
   try {
@@ -26,7 +57,7 @@ serve(async (req) => {
         `Vous avez essayé de créer un compte sur ${APP_NAME} avec l'adresse ${email}.\n\n` +
         `Votre compte est bien enregistré, mais l'accès à l'application nécessite un code de connexion. ` +
         `L'administrateur vous communiquera ce code après paiement.\n\n` +
-        `Dès que vous l'aurez reçu, ouvrez l'application${appUrl ? ` (${appUrl})` : ""}, connectez-vous ` +
+        `Dès que vous l'aurez reçu, ouvrez l'application :\n${appUrl}\n\nconnectez-vous ` +
         `et saisissez-le dans la fenêtre d'activation.\n\n` +
         `Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.\n\nL'équipe TROPTOP Tech`,
       layout(`
@@ -34,8 +65,8 @@ serve(async (req) => {
   <p>Vous avez essayé de créer un compte sur <strong>${APP_NAME}</strong> avec l'adresse <strong>${esc(email)}</strong>.</p>
   <p>Votre compte est bien enregistré, mais l'accès à l'application nécessite un <strong>code de connexion</strong>.
      L'administrateur vous communiquera ce code <strong>après paiement</strong>.</p>
-  <p>Dès que vous l'aurez reçu, ouvrez l'application${appUrl ? ` (<a href="${esc(appUrl)}">${esc(appUrl)}</a>)` : ""},
-     connectez-vous et saisissez-le dans la fenêtre d'activation.</p>
+  <p>Dès que vous l'aurez reçu, ouvrez l'application, connectez-vous et saisissez-le dans la fenêtre d'activation :</p>
+  <p><a href="${esc(appUrl)}">${esc(appUrl)}</a></p>
   <p style="color:#64748b">Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.</p>`),
     );
   } catch (err) {
@@ -46,14 +77,13 @@ serve(async (req) => {
     await sendMail(
       ADMIN_EMAIL,
       `Nouvelle demande de compte : ${email}`,
-      `Nouvelle demande de compte sur ${APP_NAME}.\n\nNom : ${name || "—"}\nEmail : ${email}\n\n` +
-        `Après réception du paiement, générez son code depuis l'onglet Admin${appUrl ? ` : ${appUrl}` : "."}`,
+      `Nouvelle demande de compte sur ${APP_NAME} (${waiting} en attente).\n\nNom : ${name || "—"}\nEmail : ${email}\nWhatsApp : ${phone || "—"}\nAuto-école : ${schoolName || "aucune"}\n\n` +
+        `Pour la valider, ouvrez l'onglet Admin :\n${appUrl}`,
       layout(`
   <p><strong>Nouvelle demande de compte</strong></p>
-  <p>Nom : ${esc(name) || "—"}<br>Email : ${esc(email)}</p>
-  <p>Après réception du paiement, générez son code depuis l'onglet <strong>Admin</strong>${
-        appUrl ? ` : <a href="${esc(appUrl)}">${esc(appUrl)}</a>` : "."
-      }</p>`),
+  <p>Nom : ${esc(name) || "—"}<br>Email : ${esc(email)}<br>WhatsApp : ${esc(phone) || "—"}<br>Auto-école : ${esc(schoolName) || "aucune"}<br>${waiting} en attente de validation</p>
+  <p>Pour la valider, ouvrez l'onglet <strong>Admin</strong> :</p>
+  <p><a href="${esc(appUrl)}">${esc(appUrl)}</a></p>`),
     );
   } catch (err) {
     console.error("Échec de la notification à l'administrateur", err);

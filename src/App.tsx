@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivationPanel } from "./components/ActivationView";
 import { AdminView } from "./components/AdminView";
 import { BeninInfoView } from "./components/BeninInfoView";
@@ -10,6 +10,7 @@ import { OfflineIndicator } from "./components/PWAInstallButton";
 import { SchoolView } from "./components/SchoolView";
 import { SignsView } from "./components/SignsView";
 import { SimulatorView } from "./components/SimulatorView";
+import { usePresence } from "./hooks/usePresence";
 import { useAuth } from "./context/AuthContext";
 import { stopSpeaking, useRevisionProgress, type SyncStatus } from "./hooks/useRevisionProgress";
 
@@ -42,10 +43,21 @@ export default function App() {
     flush,
   } = useRevisionProgress(user?.uid ?? null, isActive);
 
+  const pendingCount = usePresence(user?.uid ?? null, isAdmin);
   const [currentView, setCurrentView] = useState<AppView>("home");
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const [examPreset, setExamPreset] = useState<ExamPreset>({ type: "hub" });
   const [schoolIndex, setSchoolIndex] = useState(0);
+
+  // Un clic sur la notification « nouveau membre » ouvre directement l'administration.
+  useEffect(() => {
+    const open = () => {
+      if (isAdmin && window.location.hash === "#admin") setCurrentView("admin");
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [isAdmin]);
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -88,6 +100,7 @@ export default function App() {
     currentView,
     onNavigate: navigateTo,
     isAdmin,
+    pendingCount,
     isManager: managedSchools.length > 0,
     isActive,
     email: user?.email ?? "",

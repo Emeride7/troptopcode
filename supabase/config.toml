@@ -20,5 +20,8 @@ verify_jwt = true
 verify_jwt = true
 
 # Appelée par un Database Webhook (pas par un utilisateur) : protégée par WEBHOOK_SECRET.
+[functions.remind-inactive]
+verify_jwt = false
+
 [functions.notify-signup]
 verify_jwt = false

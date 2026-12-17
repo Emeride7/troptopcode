@@ -4,7 +4,19 @@ import nodemailer from "npm:nodemailer@6.9.16";
 
 export const ADMIN_EMAIL = (Deno.env.get("ADMIN_EMAIL") ?? "troptoptech@gmail.com").toLowerCase();
 export const APP_NAME = "TROPTOP Code Bénin";
-export const APP_URL = Deno.env.get("APP_URL") ?? "";
+const DEFAULT_APP_URL = "https://emeride7.github.io/troptopcode/";
+/** Lien COMPLET de l'application : jamais vide, toujours terminé par « / », et repli sur l'adresse officielle si le secret APP_URL est incomplet. */
+function resolveAppUrl(): string {
+  const raw = (Deno.env.get("APP_URL") ?? "").trim();
+  try {
+    const u = new URL(raw);
+    if (u.pathname.replace(/\/+$/, "") === "") return DEFAULT_APP_URL; // « https://site » sans le sous-dossier
+    return raw.endsWith("/") ? raw : `${raw}/`;
+  } catch {
+    return DEFAULT_APP_URL;
+  }
+}
+export const APP_URL = resolveAppUrl();
 export const CODE_TTL_DAYS = 14;
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 caractères, sans O, I, 0, 1

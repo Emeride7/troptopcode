@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../context/AuthContext";
-import { ADMIN_EMAIL } from "../lib/supabase";
+import { ADMIN_EMAIL, supabase } from "../lib/supabase";
 import { contactLink } from "../lib/access";
 import { CheckCircle2 } from "lucide-react";
 import { useEffect } from "react";
@@ -52,10 +52,16 @@ export function ActivationView() {
 /** Page « Activer mon accès », dans l'application (le mode découverte reste utilisable). */
 export function ActivationPanel({ onDone }: { onDone: () => void }) {
   const f = useActivationForm();
-  const { isActive, mySchool, listSchools, setMySchool } = useAuth();
+  const { isActive, mySchool, listSchools, setMySchool, profile } = useAuth();
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   const [schoolBusy, setSchoolBusy] = useState(false);
   const [schoolError, setSchoolError] = useState("");
+  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const [phoneMsg, setPhoneMsg] = useState("");
+  const savePhone = async () => {
+    const res = await supabase?.rpc("set_my_phone", { p_phone: phone });
+    setPhoneMsg(res && !res.error ? "Numéro enregistré." : "Enregistrement impossible.");
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -131,6 +137,15 @@ export function ActivationPanel({ onDone }: { onDone: () => void }) {
           )}
         </div>
       )}
+
+      <div className="mt-6">
+        <label htmlFor="wa" className="mb-1 block text-sm font-medium">Numéro WhatsApp (facultatif, pour recevoir le code)</label>
+        <div className="flex gap-2">
+          <input id="wa" type="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 01 XX XX XX XX" />
+          <button type="button" disabled={!phone.trim()} onClick={() => void savePhone()} className="rounded-lg border border-slate-300 px-3 text-sm font-medium disabled:opacity-50 dark:border-slate-700">Enregistrer</button>
+        </div>
+        {phoneMsg && <p role="status" className="mt-1.5 text-xs">{phoneMsg}</p>}
+      </div>
 
       <form onSubmit={f.handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>

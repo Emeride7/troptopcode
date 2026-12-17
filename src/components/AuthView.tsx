@@ -8,6 +8,7 @@ type Mode = "login" | "signup" | "reset";
 export function AuthView() {
   const { signIn, signUp, signInWithGoogle, resetPassword, listSchools } = useAuth();
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
+  const [phone, setPhone] = useState("");
   const [schoolId, setSchoolId] = useState("");
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
@@ -43,7 +44,7 @@ export function AuthView() {
     setBusy(true);
     try {
       if (mode === "login") await signIn(email, password);
-      else if (mode === "signup") await signUp(email, password, name, schoolId || null);
+      else if (mode === "signup") await signUp(email, password, name, schoolId || null, phone);
       else {
         await resetPassword(email);
         setInfo("Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé.");
@@ -91,6 +92,14 @@ export function AuthView() {
               autoComplete="name"
               placeholder="Ex. Koffi Mensah"
             />
+          </div>
+        )}
+        {mode === "signup" && (
+          <div>
+            <label htmlFor="phone" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Numéro WhatsApp (facultatif, pour recevoir le code)
+            </label>
+            <input id="phone" type="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 01 XX XX XX XX" autoComplete="tel" />
           </div>
         )}
         {mode === "signup" && schools.length > 0 && (

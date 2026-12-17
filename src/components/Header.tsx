@@ -15,9 +15,11 @@ import {
   Ellipsis,
   KeyRound,
   X,
+  Bell,
   type LucideIcon,
 } from "lucide-react";
 import { PWAInstallButton } from "./PWAInstallButton";
+import { useAuth } from "../context/AuthContext";
 
 export type AppView =
   | "home"
@@ -51,6 +53,7 @@ export interface ShellProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   isAdmin: boolean;
+  pendingCount: number;
   isManager: boolean;
   isActive: boolean;
   email: string;
@@ -80,6 +83,11 @@ function Brand({ onClick }: { onClick: () => void }) {
       <span className="truncate">TROPTOP Code</span>
     </button>
   );
+}
+
+function Badge({ n }: { n: number }) {
+  if (!n) return null;
+  return <span className="ml-1 inline-block rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-4 text-white">{n}</span>;
 }
 
 function initialOf(email: string) {
@@ -112,12 +120,20 @@ export function Header(props: ShellProps) {
                 }`}
               >
                 {item.label}
+                {item.id === "admin" && <Badge n={props.pendingCount} />}
               </button>
             );
           })}
         </nav>
 
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button type="button" onClick={() => onNavigate("admin")} aria-label={`${props.pendingCount} compte(s) à valider`}
+              className="inline-flex cursor-pointer items-center rounded-lg p-1.5 text-slate-600 dark:text-slate-300">
+              <Bell className="h-5 w-5" aria-hidden="true" />
+              <Badge n={props.pendingCount} />
+            </button>
+          )}
           {!isActive && (
             <button
               type="button"
@@ -189,7 +205,7 @@ export function BottomNav(props: ShellProps) {
               <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreActive ? "bg-emerald-100 dark:bg-emerald-950/70" : ""}`}>
                 <Ellipsis className="h-5 w-5" aria-hidden="true" />
               </span>
-              Plus
+              <span>Plus<Badge n={props.pendingCount} /></span>
             </button>
           </li>
         </ul>
@@ -217,6 +233,8 @@ function SheetButton({ icon: Icon, children, onClick, danger }: { icon: LucideIc
 function AccountSheet(props: ShellProps & { showNavLinks: boolean; onClose: () => void }) {
   const { onNavigate, isAdmin, isManager, isActive, email, schoolName, syncLabel, theme, onToggleTheme, onLogout, onReset, onClose, showNavLinks } = props;
   const [confirmReset, setConfirmReset] = useState(false);
+  const { profile, setMyReminders } = useAuth();
+  const remindersOn = profile?.remindersEnabled ?? true;
   const { more } = useItems(isAdmin, isManager);
 
   useEffect(() => {
@@ -265,6 +283,7 @@ function AccountSheet(props: ShellProps & { showNavLinks: boolean; onClose: () =
             {more.map((item) => (
               <SheetButton key={item.id} icon={item.icon} onClick={() => go(item.id)}>
                 {item.label}
+                {item.id === "admin" && <Badge n={props.pendingCount} />}
               </SheetButton>
             ))}
           </div>
@@ -277,6 +296,18 @@ function AccountSheet(props: ShellProps & { showNavLinks: boolean; onClose: () =
           <div className="px-3 py-1.5">
             <PWAInstallButton />
           </div>
+          {!isAdmin && !isManager && (
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800">
+              <span>Rappels de révision par email</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={remindersOn}
+                onChange={(e) => void setMyReminders(e.target.checked).catch(() => undefined)}
+                className="h-4 w-4 accent-emerald-700"
+              />
+            </label>
+          )}
           {!confirmReset ? (
             <SheetButton icon={RotateCcw} onClick={() => setConfirmReset(true)}>
               Réinitialiser ma progression

@@ -14,7 +14,44 @@
   --color-slate-800: #1f2b23;
   --color-slate-900: #121c16;
   --color-slate-950: #0a110d;
-  --color-sign: #f4b400; /* jaune des panneaux de danger : réservé aux alertes et aux repères */
+  --color-sign: #fcd116; /* jaune du drapeau béninois */
+
+  /* Couleurs du drapeau du Bénin : vert #008751, jaune #FCD116, rouge #E8112D (échelles complètes, contrastes vérifiés) */
+  --color-emerald-50: #ecf8f1;
+  --color-emerald-100: #d2f0e0;
+  --color-emerald-200: #a6e1c1;
+  --color-emerald-300: #6fcc9c;
+  --color-emerald-400: #2fb074;
+  --color-emerald-500: #0a9a5e;
+  --color-emerald-600: #008751;
+  --color-emerald-700: #006b41;
+  --color-emerald-800: #055233;
+  --color-emerald-900: #0a3d29;
+  --color-emerald-950: #03241a;
+
+  --color-amber-50: #fffbe6;
+  --color-amber-100: #fff3b8;
+  --color-amber-200: #fee97a;
+  --color-amber-300: #fddd3f;
+  --color-amber-400: #fcd116;
+  --color-amber-500: #e5bb00;
+  --color-amber-600: #b89400;
+  --color-amber-700: #8a6f00;
+  --color-amber-800: #6b5600;
+  --color-amber-900: #4d3e00;
+  --color-amber-950: #2b2300;
+
+  --color-red-50: #feecee;
+  --color-red-100: #fdd0d5;
+  --color-red-200: #fba6b0;
+  --color-red-300: #f66f7f;
+  --color-red-400: #ee3f55;
+  --color-red-500: #e8112d;
+  --color-red-600: #cf0f28;
+  --color-red-700: #a80d21;
+  --color-red-800: #860b1b;
+  --color-red-900: #660a16;
+  --color-red-950: #3a050c;
 
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -34,6 +71,16 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Bande tricolore du drapeau du Bénin */
+.flag-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #008751 0 33.34%, #fcd116 33.34% 66.67%, #e8112d 66.67% 100%);
+}
+.flag-stripe-v {
+  width: 6px;
+  background: linear-gradient(180deg, #008751 0 33.34%, #fcd116 33.34% 66.67%, #e8112d 66.67% 100%);
 }
 
 .safe-bottom {

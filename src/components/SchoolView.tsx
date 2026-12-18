@@ -25,7 +25,7 @@ const RANK: Record<ReadinessLevel, number> = { ready: 0, almost: 1, not_ready: 2
 const CHIP: Record<ReadinessLevel, string> = {
   ready: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-300",
   almost: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
-  not_ready: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+  not_ready: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
   not_started: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
 };
 
@@ -185,10 +185,12 @@ export function SchoolView({ school }: { school: SchoolInfo }) {
                 setTab("students");
                 setFilter(t.key === "not_ready" ? "not_ready" : t.key);
               }}
-              className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+              className={`cursor-pointer rounded-xl border border-t-4 p-4 text-left transition-colors ${
+                { all: "border-t-slate-400", ready: "border-t-emerald-600", almost: "border-t-amber-400", not_ready: "border-t-red-500", not_started: "border-t-slate-400" }[t.key]
+              } ${
                 active
-                  ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/30"
-                  : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
+                  ? "border-x-emerald-600 border-b-emerald-600 bg-emerald-50 dark:border-x-emerald-500 dark:border-b-emerald-500 dark:bg-emerald-950/30"
+                  : "border-x-slate-200 border-b-slate-200 bg-white hover:shadow-md dark:border-x-slate-800 dark:border-b-slate-800 dark:bg-slate-900"
               }`}
             >
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.label}</p>

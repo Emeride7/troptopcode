@@ -6,7 +6,10 @@ import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from 
 type Mode = "login" | "signup" | "reset";
 
 export function AuthView() {
-  const { signIn, signUp, signInWithGoogle, resetPassword, listSchools } = useAuth();
+  const { signIn, signUp, signInWithGoogle, resetPassword, listSchools, resendConfirmation } = useAuth();
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const [canResend, setCanResend] = useState(false);
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   const [phone, setPhone] = useState("");
   const [schoolId, setSchoolId] = useState("");
@@ -27,6 +30,28 @@ export function AuthView() {
     };
   }, [mode, schools.length, listSchools]);
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [cooldown]);
+
+  const resend = async (address: string) => {
+    setError("");
+    setInfo("");
+    setBusy(true);
+    try {
+      await resendConfirmation(address);
+      setInfo("Email de confirmation renvoyé. Regardez aussi vos spams.");
+      setCooldown(60);
+    } catch (err) {
+      setError(friendlyAuthError(err));
+      setCooldown(60);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const switchMode = (m: Mode) => {
     setMode(m);
     setError("");
@@ -44,13 +69,20 @@ export function AuthView() {
     setBusy(true);
     try {
       if (mode === "login") await signIn(email, password);
-      else if (mode === "signup") await signUp(email, password, name, schoolId || null, phone);
+      else if (mode === "signup") {
+        const { needsConfirmation } = await signUp(email, password, name, schoolId || null, phone);
+        if (needsConfirmation) {
+          setConfirmEmail(email.trim());
+          setCooldown(60);
+        }
+      }
       else {
         await resetPassword(email);
         setInfo("Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé.");
       }
     } catch (err) {
       setError(friendlyAuthError(err));
+      setCanResend((err as { code?: string })?.code === "email_not_confirmed");
     } finally {
       setBusy(false);
     }
@@ -75,6 +107,43 @@ export function AuthView() {
       : mode === "reset"
         ? "Entrez votre email pour recevoir un lien de réinitialisation."
         : "Connectez-vous pour accéder à votre révision.";
+
+  if (confirmEmail) {
+    return (
+      <AuthShell title="Vérifiez votre email" subtitle="Votre compte est créé.">
+        <div className="space-y-4 text-sm text-slate-700 dark:text-slate-200">
+          <p className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+            Nous avons envoyé un email de confirmation à <strong>{confirmEmail}</strong>. Ouvrez-le (regardez aussi vos
+            spams) et cliquez sur le lien, puis revenez vous connecter.
+          </p>
+          <p>
+            Ensuite, votre compte sera <strong>en attente de validation</strong> : votre code vous sera remis par votre
+            moniteur ou par l’administrateur. En attendant, le mode découverte est gratuit.
+          </p>
+          {info && <p role="status" className="text-emerald-700 dark:text-emerald-400">{info}</p>}
+          {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
+          <button
+            type="button"
+            disabled={busy || cooldown > 0}
+            onClick={() => void resend(confirmEmail)}
+            className={`${secondaryButtonClass} w-full`}
+          >
+            {cooldown > 0 ? `Renvoyer l’email (dans ${cooldown} s)` : "Renvoyer l’email de confirmation"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmEmail(null);
+              switchMode("login");
+            }}
+            className="w-full text-center text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Retour à la connexion
+          </button>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell title={title} subtitle={subtitle}>
@@ -162,6 +231,16 @@ export function AuthView() {
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">
             {error}
           </p>
+        )}
+        {canResend && mode === "login" && email.trim() && (
+          <button
+            type="button"
+            disabled={busy || cooldown > 0}
+            onClick={() => void resend(email)}
+            className="text-sm font-medium text-emerald-700 hover:underline disabled:opacity-60 dark:text-emerald-400"
+          >
+            {cooldown > 0 ? `Renvoyer l’email de confirmation (dans ${cooldown} s)` : "Renvoyer l’email de confirmation"}
+          </button>
         )}
         {info && (
           <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">

@@ -8,7 +8,9 @@ interface GaugeProps {
   caption?: string;
 }
 
-/** Demi-cadran de compteur : l'aiguille indique la moyenne aux examens blancs, le repère jaune le seuil de réussite. */
+const RED_UNTIL = 50;
+
+/** Demi-cadran : zones rouge (à travailler), jaune (presque) et verte (réussite). L'aiguille indique la moyenne aux examens blancs. */
 export function Gauge({ value, size = 220, caption }: GaugeProps) {
   const r = 80;
   const cx = 100;
@@ -24,24 +26,22 @@ export function Gauge({ value, size = 220, caption }: GaugeProps) {
   };
   const shown = value === null ? 0 : Math.max(0, Math.min(100, value));
   const [nx, ny] = point(shown, 62);
-  const [tx1, ty1] = point(PASS_PCT, r - 12);
-  const [tx2, ty2] = point(PASS_PCT, r + 10);
-  const done = value !== null && value >= PASS_PCT;
+  const zone = value === null ? "none" : shown >= PASS_PCT ? "green" : shown >= RED_UNTIL ? "yellow" : "red";
+  const zoneText = { none: "", green: "Zone réussite", yellow: "Presque", red: "À travailler" }[zone];
+  const zoneColor = {
+    none: "",
+    green: "text-emerald-700 dark:text-emerald-400",
+    yellow: "text-amber-700 dark:text-amber-400",
+    red: "text-red-600 dark:text-red-400",
+  }[zone];
 
   return (
     <figure className="m-0 text-center" aria-label={value === null ? "Aucun examen blanc passé" : `Moyenne aux examens blancs : ${value} %`}>
       <svg viewBox="0 0 200 116" width={size} height={(size * 116) / 200} role="img" aria-hidden="true">
-        <path d={arc(0, 100)} fill="none" strokeWidth={14} strokeLinecap="round" className="stroke-slate-200 dark:stroke-slate-800" />
-        {value !== null && shown > 0 && (
-          <path
-            d={arc(0, shown)}
-            fill="none"
-            strokeWidth={14}
-            strokeLinecap="round"
-            className={done ? "stroke-emerald-600 dark:stroke-emerald-500" : "stroke-slate-500 dark:stroke-slate-400"}
-          />
-        )}
-        <line x1={tx1} y1={ty1} x2={tx2} y2={ty2} stroke="var(--color-sign)" strokeWidth={4} strokeLinecap="round" />
+        {/* zones (butée plate pour des jonctions nettes) */}
+        <path d={arc(0, RED_UNTIL - 0.6)} fill="none" strokeWidth={14} stroke="#e8112d" opacity={value === null || zone === "red" ? 1 : 0.35} />
+        <path d={arc(RED_UNTIL + 0.6, PASS_PCT - 0.6)} fill="none" strokeWidth={14} stroke="#fcd116" opacity={value === null || zone === "yellow" ? 1 : 0.4} />
+        <path d={arc(PASS_PCT + 0.6, 100)} fill="none" strokeWidth={14} stroke="#008751" opacity={value === null || zone === "green" ? 1 : 0.35} />
         {value !== null && (
           <line x1={cx} y1={cy} x2={nx} y2={ny} strokeWidth={4} strokeLinecap="round" className="stroke-slate-900 dark:stroke-white" />
         )}
@@ -51,6 +51,7 @@ export function Gauge({ value, size = 220, caption }: GaugeProps) {
         <span className="font-display text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
           {value === null ? "—" : `${value} %`}
         </span>
+        {zoneText && <span className={`mt-0.5 block text-sm font-semibold ${zoneColor}`}>{zoneText}</span>}
         {caption && <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{caption}</span>}
       </figcaption>
     </figure>

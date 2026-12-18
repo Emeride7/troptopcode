@@ -21,7 +21,7 @@ interface DashboardViewProps {
 const LEVEL_STYLE: Record<ReadinessLevel, string> = {
   ready: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-300",
   almost: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
-  not_ready: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+  not_ready: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
   not_started: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
 };
 
@@ -77,15 +77,15 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
   }
 
   const stats = [
-    { label: "Chapitres", value: done.length, total: COURSE_CHAPTERS.length, view: "courses" as AppView },
-    { label: "Panneaux", value: progress.masteredSigns.length, total: ROAD_SIGNS.length, view: "signs" as AppView },
-    { label: "Simulateur", value: progress.solvedScenarios.length, total: INTERSECTION_SCENARIOS.length, view: "simulator" as AppView },
+    { label: "Chapitres", value: done.length, total: COURSE_CHAPTERS.length, view: "courses" as AppView, top: "border-t-emerald-600", bar: "bg-emerald-600" },
+    { label: "Panneaux", value: progress.masteredSigns.length, total: ROAD_SIGNS.length, view: "signs" as AppView, top: "border-t-amber-400", bar: "bg-amber-400" },
+    { label: "Simulateur", value: progress.solvedScenarios.length, total: INTERSECTION_SCENARIOS.length, view: "simulator" as AppView, top: "border-t-red-500", bar: "bg-red-500" },
   ];
 
-  const shortcuts: { view: AppView; title: string; text: string; icon: typeof BookOpen; locked: boolean }[] = [
-    { view: "signs", title: "Panneaux", text: `${ROAD_SIGNS.length} fiches illustrées et flashcards`, icon: TrafficCone, locked: false },
-    { view: "simulator", title: "Simulateur", text: "Priorités, distances d’arrêt, pluie", icon: GaugeIcon, locked: false },
-    { view: "benin", title: "Infos Bénin", text: "Vitesses, amendes, contrôle du véhicule", icon: Compass, locked: false },
+  const shortcuts: { view: AppView; title: string; text: string; icon: typeof BookOpen; locked: boolean; tint: string }[] = [
+    { view: "signs", title: "Panneaux", text: `${ROAD_SIGNS.length} fiches illustrées et flashcards`, icon: TrafficCone, locked: false, tint: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" },
+    { view: "simulator", title: "Simulateur", text: "Priorités, distances d’arrêt, pluie", icon: GaugeIcon, locked: false, tint: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300" },
+    { view: "benin", title: "Infos Bénin", text: "Vitesses, amendes, contrôle du véhicule", icon: Compass, locked: false, tint: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300" },
   ];
 
   const lastResults = progress.history.slice(0, 5);
@@ -105,15 +105,18 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
       {!isActive && (
         <section className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-amber-900 dark:bg-amber-950/30">
           <div>
-            <p className="font-display text-base font-bold text-slate-900 dark:text-white">Mode découverte</p>
+            <p className="font-display text-base font-bold text-slate-900 dark:text-white">Compte en attente de validation</p>
             <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
-              {FREE_CHAPTER_IDS.length} chapitres, la série {FREE_SERIES.join(", ")}, un extrait des panneaux et du simulateur sont gratuits. Un code débloque tout le reste.
+              {schoolName
+                ? `Votre moniteur de ${schoolName} va vous remettre votre code.`
+                : "L’administrateur va valider votre compte et vous envoyer votre code."}{" "}
+              En attendant, le mode découverte est gratuit : {FREE_CHAPTER_IDS.length} chapitres, la série {FREE_SERIES.join(", ")}, un extrait des panneaux et du simulateur.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate("activate")}
-            className="shrink-0 cursor-pointer rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+            className="shrink-0 cursor-pointer rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             Activer mon accès
           </button>
@@ -138,23 +141,25 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
               }
             />
           </div>
-          <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-            <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-sign align-middle" aria-hidden="true" />
-            Repère jaune : seuil de réussite ({PASS_PCT} %, soit 14/20)
+          <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-red-500 align-middle" aria-hidden="true" />à travailler</span>
+            <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-sign align-middle" aria-hidden="true" />presque</span>
+            <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-emerald-600 align-middle" aria-hidden="true" />réussite dès {PASS_PCT} % (14/20)</span>
           </p>
         </div>
 
-        <div className="order-1 flex flex-col justify-between rounded-2xl bg-slate-900 p-5 text-white sm:p-6 lg:order-2 lg:col-span-7 dark:bg-emerald-900/40 dark:ring-1 dark:ring-emerald-900">
+        <div className="relative order-1 flex flex-col justify-between overflow-hidden rounded-2xl bg-emerald-700 p-5 pl-7 text-white sm:p-6 sm:pl-8 lg:order-2 lg:col-span-7 dark:bg-emerald-800">
+          <span className="flag-stripe-v absolute inset-y-0 left-0" aria-hidden="true" />
           <div>
-            <p className="text-sm font-medium text-emerald-300">Prochaine étape</p>
+            <p className="text-sm font-semibold text-amber-300">Prochaine étape</p>
             <h2 className="mt-2 font-display text-xl font-bold leading-snug sm:text-2xl [text-wrap:balance]">{next.title}</h2>
-            <p className="mt-2 max-w-xl text-sm text-slate-300">{next.detail}</p>
+            <p className="mt-2 max-w-xl text-sm text-emerald-50">{next.detail}</p>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={next.run}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-slate-900 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {next.cta}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -180,7 +185,7 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
               key={s.label}
               type="button"
               onClick={() => onNavigate(s.view)}
-              className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3.5 text-left hover:border-emerald-600 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+              className={`cursor-pointer rounded-xl border border-t-4 border-slate-200 bg-white p-3.5 text-left hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900 ${s.top}`}
             >
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{s.label}</p>
               <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl dark:text-white">
@@ -188,7 +193,7 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
                 <span className="text-sm font-medium text-slate-400">/{s.total}</span>
               </p>
               <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                <div className="h-full rounded-full bg-emerald-600 transition-all dark:bg-emerald-500" style={{ width: `${pct}%` }} />
+                <div className={`h-full rounded-full transition-all ${s.bar}`} style={{ width: `${pct}%` }} />
               </div>
             </button>
           );
@@ -205,7 +210,7 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
               onClick={() => onNavigate(s.view)}
               className="group flex cursor-pointer items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 group-hover:bg-emerald-100 group-hover:text-emerald-800 dark:bg-slate-800 dark:text-slate-200 dark:group-hover:bg-emerald-950/70 dark:group-hover:text-emerald-300">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${s.tint}`}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
@@ -256,7 +261,7 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">Mes erreurs</h2>
-            <p className="mt-3 font-display text-3xl font-bold tabular-nums text-slate-900 dark:text-white">{errorsCount}</p>
+            <p className={`mt-3 font-display text-3xl font-bold tabular-nums ${errorsCount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{errorsCount}</p>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {errorsCount === 0 ? "Aucune question à retravailler." : "questions à retravailler jusqu’à maîtrise."}
             </p>

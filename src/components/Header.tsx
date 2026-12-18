@@ -101,6 +101,7 @@ export function Header(props: ShellProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+      <div className="flag-stripe" aria-hidden="true" />
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-16">
         <Brand onClick={() => onNavigate("home")} />
 

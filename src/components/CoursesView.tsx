@@ -362,7 +362,7 @@ export function CoursesView({
                 key={chapter.id}
                 type="button"
                 onClick={() => handleOpenChapter(chapter.id)}
-                className="group flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 text-left transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+                className={`group flex cursor-pointer flex-col justify-between rounded-xl border border-t-4 border-slate-200 bg-white p-6 text-left transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${["border-t-emerald-600", "border-t-amber-400", "border-t-red-500"][COURSE_CHAPTERS.indexOf(chapter) % 3]}`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">

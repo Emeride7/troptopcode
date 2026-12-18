@@ -16,11 +16,12 @@ export function friendlyAuthError(err: unknown): string {
     case "validation_failed":
     case "email_address_invalid":
       return "Adresse email invalide.";
-    case "over_request_rate_limit":
     case "over_email_send_rate_limit":
-      return "Trop de tentatives. Réessayez dans quelques minutes.";
+      return "Trop d'emails de confirmation envoyés. Si vous avez déjà reçu le mail (regardez aussi les spams), cliquez sur son lien puis connectez-vous. Sinon, réessayez dans environ une heure.";
+    case "over_request_rate_limit":
+      return "Trop de tentatives. Patientez quelques minutes puis réessayez.";
     case "email_not_confirmed":
-      return "Votre adresse email n'est pas encore confirmée.";
+      return "Votre adresse email n'est pas encore confirmée. Ouvrez le mail de confirmation que vous avez reçu (regardez aussi les spams).";
     case "signup_disabled":
       return "Les inscriptions sont actuellement fermées.";
     case "same_password":

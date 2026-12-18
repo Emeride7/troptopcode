@@ -49,7 +49,10 @@ interface AuthContextValue {
   managedSchools: SchoolInfo[];
   /** Auto-école à laquelle l'élève est rattaché (via un code de lot). */
   mySchool: SchoolInfo | null;
-  signUp: (email: string, password: string, displayName: string, schoolId?: string | null, phone?: string) => Promise<void>;
+  /** Crée le compte. `needsConfirmation` = vrai si un email de confirmation doit d'abord être validé. */
+  signUp: (email: string, password: string, displayName: string, schoolId?: string | null, phone?: string) => Promise<{ needsConfirmation: boolean }>;
+  /** Renvoie l'email de confirmation d'inscription. */
+  resendConfirmation: (email: string) => Promise<void>;
   /** Liste publique des auto-écoles partenaires (nom + id). */
   listSchools: () => Promise<SchoolInfo[]>;
   /** Choisit (ou retire) son auto-école, tant que le compte n'est pas activé. */
@@ -241,15 +244,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback(
     async (email: string, password: string, displayName: string, schoolId?: string | null, phone?: string) => {
       if (!supabase) throw new Error("Supabase non configuré");
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: { data: { display_name: displayName.trim().slice(0, 80), school_id: schoolId || "", phone: (phone ?? "").replace(/[^0-9+]/g, "").slice(0, 20) } },
       });
       if (error) throw error;
+      // Avec la confirmation par email activée, une adresse déjà inscrite ne renvoie pas d'erreur : seulement un utilisateur sans identité.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw Object.assign(new Error("exists"), { code: "user_already_exists" });
+      }
+      return { needsConfirmation: !data.session };
     },
     []
   );
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    if (!supabase) throw new Error("Supabase non configuré");
+    const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: redirectUrl() } });
+    if (error) throw error;
+  }, []);
 
   const listSchools = useCallback(async (): Promise<SchoolInfo[]> => {
     if (!supabase) return [];
@@ -370,6 +384,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       managedSchools,
       mySchool: mine ? { id: mine.id, name: mine.name } : null,
       signUp,
+      resendConfirmation,
       listSchools,
       setMySchool,
       setMyReminders,
@@ -384,7 +399,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` force le recalcul après refreshUser()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification, signUp, listSchools, setMySchool, setMyReminders]);
+  }, [user, profile, schools, authReady, profileReady, profileError, recovery, version, redeemCode, sendVerification, signUp, resendConfirmation, listSchools, setMySchool, setMyReminders]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-950">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flag-stripe" aria-hidden="true" />
+        <div className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <img
             src="./favicon.png"
@@ -17,6 +19,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white">{title}</h1>
         {subtitle && <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{subtitle}</p>}
         <div className="mt-6">{children}</div>
+        </div>
       </div>
     </div>
   );

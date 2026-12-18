@@ -10,6 +10,7 @@ import { OfflineIndicator } from "./components/PWAInstallButton";
 import { SchoolView } from "./components/SchoolView";
 import { SignsView } from "./components/SignsView";
 import { SimulatorView } from "./components/SimulatorView";
+import { WelcomeDialog } from "./components/WelcomeDialog";
 import { usePresence } from "./hooks/usePresence";
 import { useAuth } from "./context/AuthContext";
 import { stopSpeaking, useRevisionProgress, type SyncStatus } from "./hooks/useRevisionProgress";
@@ -28,7 +29,7 @@ function firstName(displayName: string, email: string | null) {
 }
 
 export default function App() {
-  const { user, isAdmin, isActive, managedSchools, mySchool, logout } = useAuth();
+  const { user, profile, isAdmin, isActive, managedSchools, mySchool, logout } = useAuth();
   const {
     state,
     toggleTheme,
@@ -48,6 +49,23 @@ export default function App() {
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const [examPreset, setExamPreset] = useState<ExamPreset>({ type: "hub" });
   const [schoolIndex, setSchoolIndex] = useState(0);
+  const [showWelcome, setShowWelcome] = useState(false);
+
+  // Première connexion d'un compte en attente : on explique ce qui se passe (une seule fois par compte et par appareil).
+  const uid = user?.uid;
+  const pendingProfile = profile?.status === "pending";
+  useEffect(() => {
+    if (!uid || !pendingProfile || isAdmin || managedSchools.length > 0) return;
+    try {
+      const key = `troptop_welcomed_${uid}`;
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, "1");
+        setShowWelcome(true);
+      }
+    } catch {
+      // stockage indisponible : on n'affiche rien plutôt que de répéter la fenêtre
+    }
+  }, [uid, pendingProfile, isAdmin, managedSchools.length]);
 
   // Un clic sur la notification « nouveau membre » ouvre directement l'administration.
   useEffect(() => {
@@ -200,12 +218,25 @@ export default function App() {
         {currentView === "admin" && isAdmin && <AdminView />}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white pb-20 dark:border-slate-800 dark:bg-slate-950 lg:pb-0">
+      <footer className="bg-white pb-20 dark:bg-slate-950 lg:pb-0">
+        <div className="flag-stripe" aria-hidden="true" />
         <p className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-slate-500 sm:px-6 dark:text-slate-400">
           Supports de révision pédagogiques non officiels. Le Code de la route du Bénin a été actualisé en novembre 2026
           (loi n° 2026-18) : vérifiez les textes d’application auprès de l’ANaTT et de votre auto-école.
         </p>
       </footer>
+
+      {showWelcome && (
+        <WelcomeDialog
+          schoolName={mySchool?.name ?? null}
+          hasPhone={Boolean(profile?.phone)}
+          onClose={() => setShowWelcome(false)}
+          onActivate={() => {
+            setShowWelcome(false);
+            navigateTo("activate");
+          }}
+        />
+      )}
 
       <BottomNav {...shell} />
       <OfflineIndicator />

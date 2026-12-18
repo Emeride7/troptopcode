@@ -52,14 +52,15 @@ serve(async (req) => {
         profile.email,
         `${APP_NAME} — Votre code de connexion`,
         `${name ? `Bonjour ${name}` : "Bonjour"},\n\nVoici votre code de connexion : ${code}\n\n` +
-          `Ouvrez l'application${appUrl ? ` (${appUrl})` : ""}, connectez-vous avec ${profile.email} ` +
+          `Ouvrez l'application :\n${appUrl}\n\nConnectez-vous avec ${profile.email} ` +
           `puis saisissez ce code dans la fenêtre d'activation.\n\nCe code est personnel et valable ${CODE_TTL_DAYS} jours.\n\nL'équipe TROPTOP Tech`,
         layout(`
   <p>${name ? `Bonjour ${esc(name)},` : "Bonjour,"}</p>
   <p>Voici votre code de connexion :</p>
   <p style="font-size:26px;font-weight:700;letter-spacing:3px;font-family:monospace;background:#ecfdf5;color:#065f46;padding:14px;text-align:center;border-radius:8px">${esc(code)}</p>
-  <p>Ouvrez l'application${appUrl ? ` (<a href="${esc(appUrl)}">${esc(appUrl)}</a>)` : ""}, connectez-vous avec
-     <strong>${esc(profile.email)}</strong> puis saisissez ce code dans la fenêtre d'activation.</p>
+  <p>Ouvrez l'application, connectez-vous avec <strong>${esc(profile.email)}</strong>
+     puis saisissez ce code dans la fenêtre d'activation :</p>
+  <p><a href="${esc(appUrl)}">${esc(appUrl)}</a></p>
   <p style="color:#64748b">Ce code est personnel et valable ${CODE_TTL_DAYS} jours.</p>`),
       );
       emailSent = true;

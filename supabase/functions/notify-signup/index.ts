@@ -5,12 +5,13 @@ import {
   admin, ADMIN_EMAIL, APP_NAME, APP_URL, canSendMail, esc, HttpError, layout, sendMail, serve,
 } from "../_shared/common.ts";
 
-import webpush from "npm:web-push@3.6.7";
 
 /** Notification (sans son) vers tous les appareils de l'administrateur abonnés. */
 async function pushAdmin(title: string, body: string) {
   const pub = Deno.env.get("VAPID_PUBLIC_KEY"), priv = Deno.env.get("VAPID_PRIVATE_KEY");
   if (!pub || !priv) return;
+  // Chargé à la demande : si ce paquet échoue, l'email de notification part quand même.
+  const { default: webpush } = await import("npm:web-push@3.6.7");
   webpush.setVapidDetails(`mailto:${ADMIN_EMAIL}`, pub, priv);
   const { data } = await admin.from("push_subscriptions").select("endpoint, sub");
   const payload = JSON.stringify({ title, body, url: `${APP_URL.replace(/\/?$/, "/")}#admin` });
@@ -42,10 +43,14 @@ serve(async (req) => {
   }
   const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("status", "pending");
   const waiting = count ?? 1;
-  await pushAdmin(
-    "Nouveau membre à valider",
-    `${name || email}${schoolName ? ` · ${schoolName}` : ""} — ${waiting} en attente`,
-  );
+  try {
+    await pushAdmin(
+      "Nouveau membre à valider",
+      `${name || email}${schoolName ? ` · ${schoolName}` : ""} — ${waiting} en attente`,
+    );
+  } catch (err) {
+    console.error("Notification push non envoyée", err);
+  }
   if (!canSendMail()) return { ok: true, skipped: "GMAIL_APP_PASSWORD non défini" };
   const hello = name ? `Bonjour ${esc(name)},` : "Bonjour,";
 
@@ -57,7 +62,7 @@ serve(async (req) => {
         `Vous avez essayé de créer un compte sur ${APP_NAME} avec l'adresse ${email}.\n\n` +
         `Votre compte est bien enregistré, mais l'accès à l'application nécessite un code de connexion. ` +
         `L'administrateur vous communiquera ce code après paiement.\n\n` +
-        `Dès que vous l'aurez reçu, ouvrez l'application :\n${appUrl}\n\nconnectez-vous ` +
+        `Dès que vous l'aurez reçu, ouvrez l'application :\n${appUrl}\n\nPuis connectez-vous ` +
         `et saisissez-le dans la fenêtre d'activation.\n\n` +
         `Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.\n\nL'équipe TROPTOP Tech`,
       layout(`

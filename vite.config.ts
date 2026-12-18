@@ -26,7 +26,7 @@ export default defineConfig(() => {
           short_name: 'TROPTOP Code',
           description:
             'Plateforme complète de révision du Code de la route et du Permis B au Bénin (loi n° 2026-18).',
-          theme_color: '#047857',
+          theme_color: '#008751',
           background_color: '#ffffff',
           display: 'standalone',
           start_url: './',

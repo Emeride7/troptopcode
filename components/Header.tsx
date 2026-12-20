@@ -14,12 +14,14 @@ import {
   TrafficCone,
   Ellipsis,
   KeyRound,
+  Volume2,
   X,
   Bell,
   type LucideIcon,
 } from "lucide-react";
 import { PWAInstallButton } from "./PWAInstallButton";
 import { useAuth } from "../context/AuthContext";
+import { openAudioSettings } from "../lib/speech";
 
 export type AppView =
   | "home"
@@ -297,6 +299,9 @@ function AccountSheet(props: ShellProps & { showNavLinks: boolean; onClose: () =
           <div className="px-3 py-1.5">
             <PWAInstallButton />
           </div>
+          <SheetButton icon={Volume2} onClick={() => { onClose(); openAudioSettings(); }}>
+            Réglages audio (voix, volume)
+          </SheetButton>
           {!isAdmin && !isManager && (
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800">
               <span>Rappels de révision par email</span>

@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 
-/** Lecture à voix haute (synthèse vocale du navigateur), fiabilisée : voix française choisie, textes longs découpés, état visible. */
+/** Lecture à voix haute (synthèse vocale du navigateur) : voix au choix, textes longs découpés, état visible, tests de diagnostic. */
 
 export type SpeechState = "idle" | "speaking" | "error";
 export interface SpeechStatus {
   state: SpeechState;
   message: string;
 }
+export interface VoiceInfo {
+  key: string;
+  name: string;
+  lang: string;
+  local: boolean;
+  french: boolean;
+}
 
+const VOICE_KEY = "troptop_voice";
 let status: SpeechStatus = { state: "idle", message: "" };
 const listeners = new Set<(s: SpeechStatus) => void>();
 let runId = 0; // identifie la lecture en cours : toute nouvelle lecture invalide l'ancienne
@@ -17,31 +25,69 @@ function setStatus(next: SpeechStatus) {
   listeners.forEach((l) => l(status));
 }
 
-const supported = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+const supported = () =>
+  typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
-function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  return new Promise((resolve) => {
-    const synth = window.speechSynthesis;
-    const now = synth.getVoices();
-    if (now.length) return resolve(now);
-    // Les voix se chargent parfois après coup (Chrome, Android).
-    const done = () => {
-      synth.removeEventListener("voiceschanged", done);
-      resolve(synth.getVoices());
-    };
-    synth.addEventListener("voiceschanged", done);
-    window.setTimeout(done, 1500);
-  });
+const keyOf = (v: SpeechSynthesisVoice) => `${v.name}|${v.lang}`;
+const isFrench = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace("_", "-").startsWith("fr");
+
+// Les voix se chargent parfois après coup : on les met en mémoire dès le départ pour pouvoir parler IMMÉDIATEMENT au toucher
+// (iPhone et Safari refusent de parler si l'ordre n'est pas donné directement après un geste).
+let cache: SpeechSynthesisVoice[] = [];
+function refreshVoices() {
+  if (!supported()) return;
+  try {
+    const list = window.speechSynthesis.getVoices();
+    if (list.length) cache = list;
+  } catch {
+    // ignoré
+  }
+}
+if (supported()) {
+  refreshVoices();
+  try {
+    window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+  } catch {
+    // ignoré
+  }
 }
 
-function pickFrench(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const fr = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("fr"));
+export function listVoices(): VoiceInfo[] {
+  refreshVoices();
+  return cache
+    .map((v) => ({ key: keyOf(v), name: v.name, lang: v.lang, local: v.localService, french: isFrench(v) }))
+    .sort((a, b) => Number(b.french) - Number(a.french) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+}
+
+export const getSavedVoice = (): string => {
+  try {
+    return localStorage.getItem(VOICE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+export const saveVoice = (key: string) => {
+  try {
+    if (key) localStorage.setItem(VOICE_KEY, key);
+    else localStorage.removeItem(VOICE_KEY);
+  } catch {
+    // ignoré
+  }
+};
+
+function chooseVoice(override?: string): SpeechSynthesisVoice | null {
+  refreshVoices();
+  const wanted = override ?? getSavedVoice();
+  if (wanted) {
+    const chosen = cache.find((v) => keyOf(v) === wanted);
+    if (chosen) return chosen;
+  }
+  const fr = cache.filter(isFrench);
   if (!fr.length) return null;
+  // Les voix installées sur l'appareil marchent hors connexion : on les préfère aux voix « réseau ».
   const score = (v: SpeechSynthesisVoice) =>
-    (v.lang.toLowerCase().replace("_", "-") === "fr-fr" ? 4 : 0) +
-    (/google|microsoft|siri|thomas|amélie|denise|julie|paul/i.test(v.name) ? 2 : 0) +
-    (v.localService ? 1 : 0);
-  return fr.sort((a, b) => score(b) - score(a))[0];
+    (v.lang.toLowerCase().replace("_", "-") === "fr-fr" ? 4 : 0) + (v.localService ? 3 : 0) + (/google|microsoft|siri|thomas|amélie|denise|julie|paul/i.test(v.name) ? 1 : 0);
+  return [...fr].sort((a, b) => score(b) - score(a))[0];
 }
 
 /** Découpe en phrases courtes : Chrome coupe les lectures de plus d'environ 15 secondes. */
@@ -71,7 +117,13 @@ export function stopSpeaking() {
   if (status.state === "speaking") setStatus({ state: "idle", message: "" });
 }
 
-export async function speakFrench(text: string): Promise<void> {
+const NO_VOICE =
+  "Aucune voix française n'est installée sur cet appareil. Installez-la dans les réglages de synthèse vocale (Android : Paramètres > Langue > Synthèse vocale), ou choisissez une autre voix dans Réglages audio.";
+const NO_SOUND =
+  "Le son ne démarre pas. Vérifiez le volume « Médias » (pas seulement la sonnerie), le mode silencieux, ou essayez une autre voix dans Réglages audio.";
+
+/** Lit le texte. `voiceKey` force une voix précise (utilisé par le test des réglages). */
+export function speakFrench(text: string, voiceKey?: string): void {
   if (!supported()) {
     setStatus({
       state: "error",
@@ -84,22 +136,18 @@ export async function speakFrench(text: string): Promise<void> {
 
   const my = ++runId;
   const synth = window.speechSynthesis;
+  const busy = synth.speaking || synth.pending;
   try {
-    synth.cancel();
+    if (busy) synth.cancel();
     synth.resume();
   } catch {
     // ignoré
   }
   setStatus({ state: "speaking", message: "" });
 
-  const voice = pickFrench(await loadVoices());
-  if (my !== runId) return;
-
-  // Petite pause après cancel() : sinon Chrome ignore parfois la lecture suivante.
-  await new Promise((r) => window.setTimeout(r, 80));
-  if (my !== runId) return;
-
+  const voice = chooseVoice(voiceKey);
   let started = false;
+
   const speakPart = (i: number) => {
     if (my !== runId) return;
     if (i >= parts.length) {
@@ -118,12 +166,7 @@ export async function speakFrench(text: string): Promise<void> {
       if (my !== runId) return;
       const reason = (e as SpeechSynthesisErrorEvent).error;
       if (reason === "canceled" || reason === "interrupted") return;
-      setStatus({
-        state: "error",
-        message: voice
-          ? "La lecture audio a échoué. Vérifiez le volume « Médias » de votre téléphone, puis réessayez."
-          : "Aucune voix française n'est installée sur cet appareil. Installez-la dans les réglages de synthèse vocale (Android : Paramètres > Langue > Synthèse vocale).",
-      });
+      setStatus({ state: "error", message: `${voice ? NO_SOUND : NO_VOICE} (code : ${reason ?? "inconnu"})` });
     };
     try {
       synth.speak(u);
@@ -131,19 +174,60 @@ export async function speakFrench(text: string): Promise<void> {
       setStatus({ state: "error", message: "La lecture audio est indisponible sur cet appareil." });
     }
   };
-  speakPart(0);
 
-  // Aucune lecture démarrée au bout de 2,5 s : on prévient au lieu de rester muet.
+  // Aucune attente avant le premier ordre de lecture (nécessaire sur iPhone) ; une courte pause seulement après un cancel().
+  if (busy) window.setTimeout(() => speakPart(0), 120);
+  else speakPart(0);
+
   window.setTimeout(() => {
     if (my === runId && !started && !synth.speaking) {
-      setStatus({
-        state: "error",
-        message: voice
-          ? "Le son ne démarre pas. Vérifiez le volume « Médias » (pas seulement la sonnerie) et que le téléphone n'est pas en silencieux."
-          : "Aucune voix française n'est installée sur cet appareil. Installez-la dans les réglages de synthèse vocale, puis réessayez.",
-      });
+      setStatus({ state: "error", message: voice ? NO_SOUND : NO_VOICE });
     }
-  }, 2500);
+  }, 3000);
+}
+
+/** Phrase d'essai avec la voix indiquée (ou la voix par défaut si vide). */
+export function testVoice(voiceKey: string) {
+  speakFrench("Bonjour ! Ceci est un test de la voix pour réviser le code de la route.", voiceKey || undefined);
+}
+
+/** Bip de 0,5 s : permet de savoir si le haut-parleur fonctionne, indépendamment de la synthèse vocale. */
+export function playBeep(): boolean {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return false;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 660;
+    gain.gain.value = 0.2;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+    osc.onended = () => void ctx.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---- Fenêtre « Réglages audio » : état partagé ----
+let settingsOpen = false;
+const settingsListeners = new Set<(o: boolean) => void>();
+export function openAudioSettings(open = true) {
+  settingsOpen = open;
+  settingsListeners.forEach((l) => l(open));
+}
+export function useAudioSettingsOpen(): boolean {
+  const [o, setO] = useState(settingsOpen);
+  useEffect(() => {
+    settingsListeners.add(setO);
+    return () => {
+      settingsListeners.delete(setO);
+    };
+  }, []);
+  return o;
 }
 
 export function useSpeechStatus(): SpeechStatus {

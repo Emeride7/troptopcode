@@ -10,6 +10,7 @@ import { OfflineIndicator } from "./components/PWAInstallButton";
 import { SchoolView } from "./components/SchoolView";
 import { SignsView } from "./components/SignsView";
 import { SimulatorView } from "./components/SimulatorView";
+import { AudioSettings } from "./components/AudioSettings";
 import { SpeechNotice } from "./components/SpeechNotice";
 import { WelcomeDialog } from "./components/WelcomeDialog";
 import { usePresence } from "./hooks/usePresence";
@@ -240,6 +241,7 @@ export default function App() {
       )}
 
       <SpeechNotice />
+      <AudioSettings />
       <BottomNav {...shell} />
       <OfflineIndicator />
     </div>

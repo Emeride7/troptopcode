@@ -33,3 +33,33 @@ Database > Extensions : activez `pg_cron` et `pg_net`, puis exécutez la command
 
 ## 7. Publier et activer les notifications
 Poussez sur `main`, ouvrez l'onglet **Admin** et touchez « Activer les notifications sur cet appareil » (sur iPhone : installez d'abord l'application sur l'écran d'accueil).
+
+---
+
+# Mise à jour 5 : adresses propres et inscription des auto-écoles
+
+## Adresses (URL) par page
+Le site utilise maintenant de vraies adresses, et le bouton « retour » du navigateur reste dans l'application :
+
+| Page | Adresse |
+|---|---|
+| Connexion | `/troptopcode/connexion` |
+| Inscription élève | `/troptopcode/inscription` |
+| Inscription auto-école | `/troptopcode/inscription/auto-ecole` |
+| Mot de passe oublié | `/troptopcode/mot-de-passe-oublie` |
+| Accueil / Cours / chapitre | `/`, `/cours`, `/cours/ch-01` |
+| Examens / série / examen blanc | `/examens`, `/examens/serie-2`, `/examens/examen-blanc` |
+| Panneaux, Simulateur, Infos Bénin | `/panneaux`, `/simulateur`, `/infos-benin` |
+| Activation, Mon auto-école | `/activation`, `/mon-auto-ecole` |
+| Administration | `/admin`, `/admin/auto-ecoles` |
+
+Le fichier `public/404.html` fait fonctionner les liens directs sur GitHub Pages (ne le supprimez pas). Le nom du sous-dossier du site est dans `vite.config.ts` (`/troptopcode/`).
+
+## Inscription des auto-écoles
+- Base de données : **déjà appliquée** sur votre projet (`supabase/migrations/005_school_signup.sql`).
+- Fonctions : `review-school-application` (nouvelle) et `notify-signup` (mise à jour) sont **déjà déployées**.
+- Parcours : l'auto-école choisit « Je suis une auto-école » à l'inscription (nom de l'auto-école, nom du directeur, WhatsApp, email). Vous recevez la notification, puis Admin > Auto-écoles > **Approuver** ou **Refuser**. Après approbation, l'espace « Mon auto-école » apparaît chez le directeur.
+
+## À faire
+1. Envoyez la nouvelle version sur GitHub (Git), comme d'habitude.
+2. Rien à changer dans Supabase (Authentication > URL Configuration) : les retours de connexion pointent toujours vers `https://emeride7.github.io/troptopcode/`.

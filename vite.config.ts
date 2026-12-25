@@ -7,7 +7,8 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: './',
+    // Adresse du site : https://emeride7.github.io/troptopcode/ (modifiable avec VITE_BASE si le site change d'adresse)
+    base: process.env.VITE_BASE || '/troptopcode/',
     plugins: [
       react(),
       tailwindcss(),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivationPanel } from "./components/ActivationView";
 import { AdminView } from "./components/AdminView";
 import { BeninInfoView } from "./components/BeninInfoView";
@@ -10,10 +10,14 @@ import { OfflineIndicator } from "./components/PWAInstallButton";
 import { SchoolView } from "./components/SchoolView";
 import { SignsView } from "./components/SignsView";
 import { SimulatorView } from "./components/SimulatorView";
+import { AudioSettings } from "./components/AudioSettings";
+import { SpeechNotice } from "./components/SpeechNotice";
 import { WelcomeDialog } from "./components/WelcomeDialog";
 import { usePresence } from "./hooks/usePresence";
 import { useAuth } from "./context/AuthContext";
 import { stopSpeaking, useRevisionProgress, type SyncStatus } from "./hooks/useRevisionProgress";
+import { navigate, useRoute } from "./lib/router";
+import { parseRoute, presetPath, VIEW_PATH, viewTitle } from "./lib/routes";
 
 const SYNC_LABEL: Record<SyncStatus, string> = {
   idle: "",
@@ -29,7 +33,7 @@ function firstName(displayName: string, email: string | null) {
 }
 
 export default function App() {
-  const { user, profile, isAdmin, isActive, managedSchools, mySchool, logout } = useAuth();
+  const { user, profile, isAdmin, isActive, managedSchools, schoolsReady, mySchool, logout } = useAuth();
   const {
     state,
     toggleTheme,
@@ -45,10 +49,38 @@ export default function App() {
   } = useRevisionProgress(user?.uid ?? null, isActive);
 
   const pendingCount = usePresence(user?.uid ?? null, isAdmin);
-  const [currentView, setCurrentView] = useState<AppView>("home");
-  const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
-  const [examPreset, setExamPreset] = useState<ExamPreset>({ type: "hub" });
+  const path = useRoute();
+  const route = useMemo(() => parseRoute(path), [path]);
+  const currentView: AppView = route?.view ?? "home";
+  const selectedChapterId = route?.chapterId ?? null;
+  const examPreset: ExamPreset = useMemo(() => route?.preset ?? { type: "hub" }, [route]);
   const [schoolIndex, setSchoolIndex] = useState(0);
+
+  // Adresse inconnue, ou réservée à un autre profil : retour à l'accueil (sans ajouter d'entrée à l'historique).
+  useEffect(() => {
+    if (!route) navigate("/", { replace: true });
+    else if (route.view === "admin" && !isAdmin) navigate("/", { replace: true });
+    else if (route.view === "school" && schoolsReady && managedSchools.length === 0) navigate("/", { replace: true });
+  }, [route, isAdmin, schoolsReady, managedSchools.length]);
+
+  // Après la connexion : retour à la page demandée avant (ex. lien direct /cours/ch-03).
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const next = sessionStorage.getItem("troptop_next");
+      if (next) {
+        sessionStorage.removeItem("troptop_next");
+        if (parseRoute(next)) navigate(next, { replace: true });
+      }
+    } catch {
+      // stockage indisponible
+    }
+  }, [user]);
+
+  // Le nom de la page dans l'onglet du navigateur
+  useEffect(() => {
+    document.title = `${viewTitle(currentView)} — TROPTOP Code`;
+  }, [currentView]);
   const [showWelcome, setShowWelcome] = useState(false);
 
   // Première connexion d'un compte en attente : on explique ce qui se passe (une seule fois par compte et par appareil).
@@ -67,10 +99,13 @@ export default function App() {
     }
   }, [uid, pendingProfile, isAdmin, managedSchools.length]);
 
-  // Un clic sur la notification « nouveau membre » ouvre directement l'administration.
+  // Ancien lien des notifications (…/#admin) : on ouvre l'administration à sa vraie adresse (/admin).
   useEffect(() => {
     const open = () => {
-      if (isAdmin && window.location.hash === "#admin") setCurrentView("admin");
+      if (isAdmin && window.location.hash === "#admin") {
+        window.history.replaceState(null, "", import.meta.env.BASE_URL);
+        navigate("/admin");
+      }
     };
     open();
     window.addEventListener("hashchange", open);
@@ -81,9 +116,7 @@ export default function App() {
 
   const navigateTo = (view: AppView) => {
     stopSpeaking();
-    setCurrentView(view);
-    if (view !== "courses") setSelectedChapterId(null);
-    if (view === "exams") setExamPreset({ type: "hub" });
+    navigate(VIEW_PATH[view]);
     scrollTop();
   };
 
@@ -95,19 +128,13 @@ export default function App() {
   const openExam = (preset: ExamPreset) => {
     stopSpeaking();
     // Les examens blancs, le quiz de panneaux et les erreurs demandent l'accès complet.
-    if (!isActive) {
-      setCurrentView("activate");
-    } else {
-      setExamPreset(preset);
-      setCurrentView("exams");
-    }
+    navigate(isActive ? presetPath(preset) : VIEW_PATH.activate);
     scrollTop();
   };
 
   const openChapter = (chapterId: string) => {
     stopSpeaking();
-    setSelectedChapterId(chapterId);
-    setCurrentView("courses");
+    navigate(`/cours/${chapterId}`);
     scrollTop();
   };
 
@@ -141,6 +168,7 @@ export default function App() {
             isActive={isActive}
             name={firstName(user?.displayName ?? "", user?.email ?? null)}
             schoolName={mySchool?.name ?? null}
+            schoolRequest={profile?.accountType === "school" ? profile.requestedSchoolName || "votre auto-école" : null}
             onNavigate={navigateTo}
             onOpenExamMode={(mode) => openExam({ type: mode === "blanc" ? "blanc" : "errors" })}
             onOpenChapter={openChapter}
@@ -150,7 +178,12 @@ export default function App() {
         {currentView === "courses" && (
           <CoursesView
             completedChapters={state.completedChapters}
-            initialChapterId={selectedChapterId}
+            chapterId={selectedChapterId}
+            onSelectChapter={(id) => {
+              stopSpeaking();
+              navigate(id ? `/cours/${id}` : "/cours");
+              scrollTop();
+            }}
             onToggleComplete={toggleChapterComplete}
             onGoToExams={() => navigateTo("exams")}
             isActive={isActive}
@@ -182,6 +215,10 @@ export default function App() {
             bestScores={state.bestScores}
             wrongQuestionIds={state.wrongQuestionIds}
             initialPreset={examPreset}
+            onPresetChange={(preset) => {
+              navigate(presetPath(preset));
+              scrollTop();
+            }}
             onRecordQuestionOutcome={recordQuestionOutcome}
             onRecordExamResult={recordExamResult}
             isActive={isActive}
@@ -230,6 +267,7 @@ export default function App() {
         <WelcomeDialog
           schoolName={mySchool?.name ?? null}
           hasPhone={Boolean(profile?.phone)}
+          schoolRequest={profile?.accountType === "school" ? profile.requestedSchoolName || "votre auto-école" : null}
           onClose={() => setShowWelcome(false)}
           onActivate={() => {
             setShowWelcome(false);
@@ -238,6 +276,8 @@ export default function App() {
         />
       )}
 
+      <SpeechNotice />
+      <AudioSettings />
       <BottomNav {...shell} />
       <OfflineIndicator />
     </div>

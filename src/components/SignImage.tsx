@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
+import { assetUrl } from "../lib/assets";
 
 interface SignImageProps {
   src: string;
@@ -31,7 +32,7 @@ export function SignImage({ src, alt, code, sizeClass = "h-24 w-24" }: SignImage
       className={`${sizeClass} flex items-center justify-center rounded-lg bg-white p-1.5 dark:ring-1 dark:ring-slate-700`}
     >
       <img
-        src={src}
+        src={assetUrl(src)}
         alt={alt}
         referrerPolicy="no-referrer"
         loading="lazy"

@@ -117,28 +117,7 @@ function loadLegacyState(): RevisionProgressState {
   }
 }
 
-export function speakFrench(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    if (!text.trim()) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "fr-FR";
-    utterance.rate = 0.98;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Speech synthesis unavailable in restricted contexts
-  }
-}
-
-export function stopSpeaking() {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore
-  }
-}
+export { speakFrench, stopSpeaking } from "../lib/speech";
 
 /** `cloud` : vrai pour les comptes activés (les comptes en mode découverte gardent leur progression sur l'appareil seulement). */
 export function useRevisionProgress(uid: string | null = null, cloud = true) {

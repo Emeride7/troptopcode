@@ -13,6 +13,8 @@ interface DashboardViewProps {
   isActive: boolean;
   name: string;
   schoolName: string | null;
+  /** Nom de l'auto-école demandée (compte en attente de validation par l'administrateur). */
+  schoolRequest?: string | null;
   onNavigate: (view: AppView) => void;
   onOpenExamMode: (mode: "blanc" | "errors") => void;
   onOpenChapter: (chapterId: string) => void;
@@ -30,7 +32,7 @@ function formatDate(iso: string) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
 }
 
-export function DashboardView({ progress, isActive, name, schoolName, onNavigate, onOpenExamMode, onOpenChapter }: DashboardViewProps) {
+export function DashboardView({ progress, isActive, name, schoolName, schoolRequest, onNavigate, onOpenExamMode, onOpenChapter }: DashboardViewProps) {
   const readiness = computeReadiness(progress.history, progress.completedChapters);
   const done = progress.completedChapters;
   const errorsCount = progress.wrongQuestionIds.length;
@@ -105,9 +107,13 @@ export function DashboardView({ progress, isActive, name, schoolName, onNavigate
       {!isActive && (
         <section className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-amber-900 dark:bg-amber-950/30">
           <div>
-            <p className="font-display text-base font-bold text-slate-900 dark:text-white">Compte en attente de validation</p>
+            <p className="font-display text-base font-bold text-slate-900 dark:text-white">
+              {schoolRequest ? `Demande d’auto-école « ${schoolRequest} » en cours de validation` : "Compte en attente de validation"}
+            </p>
             <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
-              {schoolName
+              {schoolRequest
+                ? "L’administrateur va vous contacter. Une fois validée, l’espace « Mon auto-école » apparaît. "
+                : schoolName
                 ? `Votre moniteur de ${schoolName} va vous remettre votre code.`
                 : "L’administrateur va valider votre compte et vous envoyer votre code."}{" "}
               En attendant, le mode découverte est gratuit : {FREE_CHAPTER_IDS.length} chapitres, la série {FREE_SERIES.join(", ")}, un extrait des panneaux et du simulateur.

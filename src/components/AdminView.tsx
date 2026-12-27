@@ -3,6 +3,7 @@ import { Check, Copy, MessageCircle } from "lucide-react";
 import { invokeFunction, supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { enablePush } from "../lib/push";
+import { navigate, useRoute } from "../lib/router";
 import { AdminSchools } from "./AdminSchools";
 import { friendlyFunctionError } from "../lib/errors";
 import type { AccountStatus } from "../context/AuthContext";
@@ -444,7 +445,9 @@ function AccountsPanel() {
 }
 
 export function AdminView() {
-  const [tab, setTab] = useState<"accounts" | "schools">("accounts");
+  const path = useRoute();
+  const tab: "accounts" | "schools" = path === "/admin/auto-ecoles" ? "schools" : "accounts";
+  const setTab = (t: "accounts" | "schools") => navigate(t === "schools" ? "/admin/auto-ecoles" : "/admin");
   return (
     <div className="space-y-6">
       <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">

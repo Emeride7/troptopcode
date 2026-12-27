@@ -15,6 +15,10 @@ interface ProfileLite {
   email: string;
   display_name: string | null;
   school_id: string | null;
+  phone: string | null;
+  account_type: "student" | "school" | null;
+  requested_school_name: string | null;
+  created_at: string | null;
 }
 type CodeRow = SchoolCodeRow & { school_id: string };
 
@@ -50,6 +54,7 @@ export function AdminSchools() {
   const [count, setCount] = useState(20);
   const [busySchool, setBusySchool] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [fresh, setFresh] = useState<{ schoolId: string; codes: string[] } | null>(null);
   const [viewCodes, setViewCodes] = useState<string | null>(null);
   const { copied, run } = useCopy();
@@ -58,7 +63,7 @@ export function AdminSchools() {
     if (!supabase) return;
     const [s, p, c] = await Promise.all([
       supabase.from("schools").select("id, name, owner_id, created_at").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id, email, display_name, school_id"),
+      supabase.from("profiles").select("id, email, display_name, school_id, phone, account_type, requested_school_name, created_at"),
       supabase.from("school_codes").select("code, school_id, created_at, expires_at, used_by, used_at").order("created_at", { ascending: false }),
     ]);
     if (s.error || p.error || c.error) {
@@ -81,6 +86,26 @@ export function AdminSchools() {
     () => Object.fromEntries(profiles.map((p) => [p.id, (p.display_name ?? "").trim() || p.email])),
     [profiles]
   );
+
+  const owners = useMemo(() => new Set(schools.map((s) => s.owner_id)), [schools]);
+  const requests = useMemo(
+    () => profiles.filter((p) => p.account_type === "school" && !owners.has(p.id)),
+    [profiles, owners]
+  );
+
+  const review = async (uid: string, approve: boolean, schoolLabel: string) => {
+    if (!approve && !window.confirm(`Refuser la demande de « ${schoolLabel} » ? Le compte restera un compte élève.`)) return;
+    setReviewing(uid);
+    setActionError("");
+    try {
+      await invokeFunction("review-school-application", { uid, approve });
+      await load();
+    } catch (err) {
+      setActionError(friendlyFunctionError(err));
+    } finally {
+      setReviewing(null);
+    }
+  };
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -118,6 +143,51 @@ export function AdminSchools() {
 
   return (
     <div className="space-y-8">
+      {requests.length > 0 && (
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+            {requests.length} demande{requests.length > 1 ? "s" : ""} d’inscription d’auto-école
+          </h2>
+          <ul className="mt-3 divide-y divide-amber-200/70 dark:divide-amber-900/60">
+            {requests.map((r) => {
+              const label = r.requested_school_name || "Auto-école";
+              const wa = (r.phone ?? "").replace(/\D/g, "");
+              return (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium text-slate-900 dark:text-white">{label}</span>
+                    <span className="block text-sm text-slate-700 dark:text-slate-300">
+                      Directeur : {(r.display_name ?? "").trim() || "—"} · {r.email}
+                    </span>
+                    <span className="block text-xs text-slate-600 dark:text-slate-400">
+                      {r.phone ? (
+                        <>
+                          WhatsApp :{" "}
+                          <a className="font-semibold text-emerald-800 underline dark:text-emerald-300" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
+                            {r.phone}
+                          </a>
+                        </>
+                      ) : (
+                        "WhatsApp non renseigné"
+                      )}
+                      {r.created_at ? ` · demande du ${new Date(r.created_at).toLocaleDateString("fr-FR")}` : ""}
+                    </span>
+                  </span>
+                  <span className="flex gap-2">
+                    <button type="button" disabled={reviewing === r.id} onClick={() => void review(r.id, true, label)} className={btnPrimary}>
+                      {reviewing === r.id ? "…" : "Approuver"}
+                    </button>
+                    <button type="button" disabled={reviewing === r.id} onClick={() => void review(r.id, false, label)} className={btn}>
+                      Refuser
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <form onSubmit={create} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">Nouvelle auto-école</h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">

@@ -14,12 +14,15 @@ import {
   TrafficCone,
   Ellipsis,
   KeyRound,
+  Volume2,
   X,
   Bell,
   type LucideIcon,
 } from "lucide-react";
 import { PWAInstallButton } from "./PWAInstallButton";
+import { assetUrl } from "../lib/assets";
 import { useAuth } from "../context/AuthContext";
+import { openAudioSettings } from "../lib/speech";
 
 export type AppView =
   | "home"
@@ -79,7 +82,7 @@ function Brand({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="font-display inline-flex min-w-0 cursor-pointer items-center gap-2.5 rounded text-left text-base font-bold tracking-tight text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:text-lg dark:text-white"
     >
-      <img src="./favicon.png" alt="" className="h-8 w-8 shrink-0 rounded-lg bg-white p-0.5 ring-1 ring-slate-200 dark:ring-slate-700" />
+      <img src={assetUrl("favicon.png")} alt="" className="h-8 w-8 shrink-0 rounded-lg bg-white p-0.5 ring-1 ring-slate-200 dark:ring-slate-700" />
       <span className="truncate">TROPTOP Code</span>
     </button>
   );
@@ -297,6 +300,9 @@ function AccountSheet(props: ShellProps & { showNavLinks: boolean; onClose: () =
           <div className="px-3 py-1.5">
             <PWAInstallButton />
           </div>
+          <SheetButton icon={Volume2} onClick={() => { onClose(); openAudioSettings(); }}>
+            Réglages audio (voix, volume)
+          </SheetButton>
           {!isAdmin && !isManager && (
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800">
               <span>Rappels de révision par email</span>

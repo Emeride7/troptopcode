@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../context/AuthContext";
 import { friendlyAuthError } from "../lib/errors";
+import { navigate, useRoute } from "../lib/router";
+import { isAuthPath } from "../lib/routes";
 import { AuthShell, inputClass, primaryButtonClass, secondaryButtonClass } from "./AuthShell";
 
 type Mode = "login" | "signup" | "reset";
@@ -13,7 +15,10 @@ export function AuthView() {
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   const [phone, setPhone] = useState("");
   const [schoolId, setSchoolId] = useState("");
-  const [mode, setMode] = useState<Mode>("login");
+  const path = useRoute();
+  const mode: Mode = path.startsWith("/inscription") ? "signup" : path === "/mot-de-passe-oublie" ? "reset" : "login";
+  const isSchool = path === "/inscription/auto-ecole";
+  const [schoolName, setSchoolName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,14 +26,25 @@ export function AuthView() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
 
+  // Adresse inconnue pour un visiteur non connecté : on mémorise la page demandée et on affiche la connexion.
   useEffect(() => {
-    if (mode !== "signup" || schools.length > 0) return;
+    if (isAuthPath(path)) return;
+    try {
+      if (path !== "/") sessionStorage.setItem("troptop_next", path);
+    } catch {
+      // stockage indisponible
+    }
+    navigate("/connexion", { replace: true });
+  }, [path]);
+
+  useEffect(() => {
+    if (mode !== "signup" || isSchool || schools.length > 0) return;
     let cancelled = false;
     void listSchools().then((list) => !cancelled && setSchools(list));
     return () => {
       cancelled = true;
     };
-  }, [mode, schools.length, listSchools]);
+  }, [mode, isSchool, schools.length, listSchools]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -53,7 +69,7 @@ export function AuthView() {
   };
 
   const switchMode = (m: Mode) => {
-    setMode(m);
+    navigate(m === "login" ? "/connexion" : m === "signup" ? "/inscription" : "/mot-de-passe-oublie");
     setError("");
     setInfo("");
   };
@@ -62,15 +78,19 @@ export function AuthView() {
     e.preventDefault();
     setError("");
     setInfo("");
+    if (mode === "signup" && isSchool && schoolName.trim().length < 2) {
+      setError("Indiquez le nom de l'auto-école.");
+      return;
+    }
     if (mode === "signup" && name.trim().length < 2) {
-      setError("Indiquez votre nom.");
+      setError(isSchool ? "Indiquez le nom du directeur." : "Indiquez votre nom.");
       return;
     }
     setBusy(true);
     try {
       if (mode === "login") await signIn(email, password);
       else if (mode === "signup") {
-        const { needsConfirmation } = await signUp(email, password, name, schoolId || null, phone);
+        const { needsConfirmation } = await signUp(email, password, name, schoolId || null, phone, isSchool ? { name: schoolName } : undefined);
         if (needsConfirmation) {
           setConfirmEmail(email.trim());
           setCooldown(60);
@@ -100,9 +120,11 @@ export function AuthView() {
     }
   };
 
-  const title = mode === "login" ? "Connexion" : mode === "signup" ? "Créer un compte" : "Mot de passe oublié";
+  const title = mode === "login" ? "Connexion" : mode === "signup" ? (isSchool ? "Inscrire mon auto-école" : "Créer un compte") : "Mot de passe oublié";
   const subtitle =
-    mode === "signup"
+    mode === "signup" && isSchool
+      ? "Votre demande est examinée par l'administrateur. Une fois validée, vous recevez un espace pour suivre vos élèves et distribuer vos codes d'accès."
+      : mode === "signup"
       ? "Le mode découverte est gratuit. Pour l'accès complet, votre code vous est remis par votre moniteur (si vous choisissez votre auto-école) ou par l'administrateur après paiement."
       : mode === "reset"
         ? "Entrez votre email pour recevoir un lien de réinitialisation."
@@ -117,8 +139,14 @@ export function AuthView() {
             spams) et cliquez sur le lien, puis revenez vous connecter.
           </p>
           <p>
-            Ensuite, votre compte sera <strong>en attente de validation</strong> : votre code vous sera remis par votre
-            moniteur ou par l’administrateur. En attendant, le mode découverte est gratuit.
+            {isSchool ? (
+              <>Ensuite, votre demande d’auto-école sera <strong>examinée par l’administrateur</strong>, qui vous contactera.</>
+            ) : (
+              <>
+                Ensuite, votre compte sera <strong>en attente de validation</strong> : votre code vous sera remis par votre
+                moniteur ou par l’administrateur. En attendant, le mode découverte est gratuit.
+              </>
+            )}
           </p>
           {info && <p role="status" className="text-emerald-700 dark:text-emerald-400">{info}</p>}
           {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
@@ -149,9 +177,46 @@ export function AuthView() {
     <AuthShell title={title} subtitle={subtitle}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {mode === "signup" && (
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Type de compte">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isSchool}
+              onClick={() => navigate("/inscription")}
+              className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold ${!isSchool ? "bg-white text-emerald-800 shadow-sm dark:bg-slate-900 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300"}`}
+            >
+              Je suis un élève
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isSchool}
+              onClick={() => navigate("/inscription/auto-ecole")}
+              className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold ${isSchool ? "bg-white text-emerald-800 shadow-sm dark:bg-slate-900 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300"}`}
+            >
+              Je suis une auto-école
+            </button>
+          </div>
+        )}
+        {mode === "signup" && isSchool && (
+          <div>
+            <label htmlFor="schoolName" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Nom de l’auto-école
+            </label>
+            <input
+              id="schoolName"
+              className={inputClass}
+              value={schoolName}
+              onChange={(e) => setSchoolName(e.target.value)}
+              autoComplete="organization"
+              placeholder="Ex. Auto-école Les Palmiers"
+            />
+          </div>
+        )}
+        {mode === "signup" && (
           <div>
             <label htmlFor="name" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-              Nom complet
+              {isSchool ? "Nom du directeur (ou de la directrice)" : "Nom complet"}
             </label>
             <input
               id="name"
@@ -159,19 +224,19 @@ export function AuthView() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
-              placeholder="Ex. Koffi Mensah"
+              placeholder={isSchool ? "Ex. Koffi Mensah" : "Ex. Koffi Mensah"}
             />
           </div>
         )}
         {mode === "signup" && (
           <div>
             <label htmlFor="phone" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
-              Numéro WhatsApp (facultatif, pour recevoir le code)
+              {isSchool ? "Numéro WhatsApp de l’auto-école (recommandé)" : "Numéro WhatsApp (facultatif, pour recevoir le code)"}
             </label>
             <input id="phone" type="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 01 XX XX XX XX" autoComplete="tel" />
           </div>
         )}
-        {mode === "signup" && schools.length > 0 && (
+        {mode === "signup" && !isSchool && schools.length > 0 && (
           <div>
             <label htmlFor="school" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
               Votre auto-école <span className="font-normal text-slate-500">(facultatif)</span>
@@ -249,7 +314,7 @@ export function AuthView() {
         )}
 
         <button type="submit" disabled={busy} className={primaryButtonClass}>
-          {busy ? "Veuillez patienter…" : mode === "login" ? "Se connecter" : mode === "signup" ? "Créer mon compte" : "Envoyer le lien"}
+          {busy ? "Veuillez patienter…" : mode === "login" ? "Se connecter" : mode === "signup" ? (isSchool ? "Envoyer ma demande" : "Créer mon compte") : "Envoyer le lien"}
         </button>
       </form>
 

@@ -3,13 +3,15 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Search, Square, Volume2 } fr
 import { COURSE_CHAPTERS, type CourseChapter } from "../data/courses";
 import { ROAD_SIGNS } from "../data/signs";
 import { speakFrench, stopSpeaking } from "../hooks/useRevisionProgress";
+import { openAudioSettings } from "../lib/speech";
 import { isChapterFree } from "../lib/access";
 import { LockedView } from "./LockedView";
 import { SignImage } from "./SignImage";
 
 interface CoursesViewProps {
   completedChapters: string[];
-  initialChapterId: string | null;
+  chapterId: string | null;
+  onSelectChapter: (id: string | null) => void;
   onToggleComplete: (chapterId: string) => void;
   onGoToExams: () => void;
   isActive: boolean;
@@ -18,13 +20,15 @@ interface CoursesViewProps {
 
 export function CoursesView({
   completedChapters,
-  initialChapterId,
+  chapterId,
+  onSelectChapter,
   onToggleComplete,
   onGoToExams,
   isActive,
   onActivate,
 }: CoursesViewProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(initialChapterId);
+  const selectedId = chapterId;
+  const setSelectedId = onSelectChapter;
   const [query, setQuery] = useState("");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
 
@@ -116,6 +120,13 @@ export function CoursesView({
             >
               <Square className="h-3.5 w-3.5" />
               Arrêter
+            </button>
+            <button
+              type="button"
+              onClick={() => openAudioSettings()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Voix et son
             </button>
             <button
               type="button"

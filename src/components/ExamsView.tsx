@@ -20,6 +20,8 @@ interface ExamsViewProps {
   initialPreset: ExamPreset;
   onRecordQuestionOutcome: (questionId: string, isCorrect: boolean) => void;
   onRecordExamResult: (examKey: string, title: string, score: number, total: number) => void;
+  /** Appelée à chaque changement de série / examen : met l'adresse à jour (retour du navigateur). */
+  onPresetChange: (preset: ExamPreset) => void;
   isActive: boolean;
   onActivate: () => void;
 }
@@ -69,12 +71,17 @@ export function ExamsView({
   bestScores,
   wrongQuestionIds,
   initialPreset,
+  onPresetChange,
   onRecordQuestionOutcome,
   onRecordExamResult,
   isActive,
   onActivate,
 }: ExamsViewProps) {
   const [activePreset, setActivePreset] = useState<ExamPreset>(initialPreset);
+  const setPreset = (preset: ExamPreset) => {
+    setActivePreset(preset);
+    onPresetChange(preset);
+  };
   const [stage, setStage] = useState<"config" | "running" | "finished">(
     initialPreset.type === "hub" ? "config" : "config"
   );
@@ -230,7 +237,7 @@ export function ExamsView({
           <button
             type="button"
             onClick={() => {
-              setActivePreset({ type: "blanc" });
+              setPreset({ type: "blanc" });
               setStage("config");
             }}
             className="flex cursor-pointer flex-col justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 text-left transition-colors hover:border-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/30 dark:hover:border-emerald-500"
@@ -254,7 +261,7 @@ export function ExamsView({
           <button
             type="button"
             onClick={() => {
-              setActivePreset({ type: "signs" });
+              setPreset({ type: "signs" });
               setStage("config");
             }}
             className="flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
@@ -278,7 +285,7 @@ export function ExamsView({
           <button
             type="button"
             onClick={() => {
-              setActivePreset({ type: "errors" });
+              setPreset({ type: "errors" });
               setStage("config");
             }}
             className="flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
@@ -307,7 +314,7 @@ export function ExamsView({
                 key={n}
                 type="button"
                 onClick={() => {
-                  setActivePreset({ type: "serie", index: n });
+                  setPreset({ type: "serie", index: n });
                   setStage("config");
                 }}
                 className={`flex cursor-pointer flex-col justify-between rounded-xl border border-t-4 border-slate-200 bg-white p-5 text-left transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${["border-t-emerald-600", "border-t-amber-400", "border-t-red-500"][(n - 1) % 3]}`}
@@ -341,7 +348,7 @@ export function ExamsView({
         title="Cet examen est réservé à l’accès complet"
         description="Le mode découverte donne accès à la série 1. Un code débloque les 5 séries, les examens blancs, le quiz de panneaux et la révision des erreurs."
         onActivate={onActivate}
-        onBack={() => setActivePreset({ type: "hub" })}
+        onBack={() => setPreset({ type: "hub" })}
         backLabel="Retour aux séries"
       />
     );
@@ -363,7 +370,7 @@ export function ExamsView({
       <div className="mx-auto max-w-2xl space-y-6">
         <button
           type="button"
-          onClick={() => setActivePreset({ type: "hub" })}
+          onClick={() => setPreset({ type: "hub" })}
           className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -677,7 +684,7 @@ export function ExamsView({
           </button>
           <button
             type="button"
-            onClick={() => setActivePreset({ type: "hub" })}
+            onClick={() => setPreset({ type: "hub" })}
             className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Choisir une autre série

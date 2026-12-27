@@ -20,6 +20,7 @@ import {
   type SignCategory,
 } from "../data/signs";
 import { FREE_SIGNS_PER_CATEGORY } from "../lib/access";
+import { assetUrl } from "../lib/assets";
 import { SignImage } from "./SignImage";
 
 interface SignsViewProps {
@@ -47,7 +48,7 @@ const PDF_PLANCHES = Array.from({ length: 13 }, (_, idx) => {
   const num = String(idx + 1).padStart(2, "0");
   return {
     page: idx + 1,
-    src: `./src/assets/planches/planche-${num}.jpg`,
+    src: assetUrl(`src/assets/planches/planche-${num}.jpg`),
     label: `Planche ${idx + 1} / 13`,
   };
 });
@@ -94,7 +95,7 @@ export function SignsView({
     setDownloadingPdf(true);
     setPdfFeedback(null);
     try {
-      const response = await fetch("./documents/tous-les-panneaux.pdf", {
+      const response = await fetch(assetUrl("documents/tous-les-panneaux.pdf"), {
         credentials: "include",
       });
       if (!response.ok) {
@@ -302,7 +303,7 @@ export function SignsView({
                     className="group flex cursor-pointer flex-col items-center rounded-xl border border-slate-200 bg-white p-5 text-center transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
                   >
                     <SignImage
-                      src={sign.imageUrl}
+                      src={assetUrl(sign.imageUrl)}
                       alt={sign.name}
                       code={sign.code}
                       sizeClass="h-24 w-24"
@@ -341,7 +342,7 @@ export function SignsView({
 
           <div className="my-8 flex justify-center">
             <SignImage
-              src={currentCard.imageUrl}
+              src={assetUrl(currentCard.imageUrl)}
               alt={currentCard.name}
               code={currentCard.code}
               sizeClass="h-36 w-36"
@@ -589,7 +590,7 @@ export function SignsView({
 
             <div className="my-6 flex justify-center">
               <SignImage
-                src={selectedSign.imageUrl}
+                src={assetUrl(selectedSign.imageUrl)}
                 alt={selectedSign.name}
                 code={selectedSign.code}
                 sizeClass="h-32 w-32"

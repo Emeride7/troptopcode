@@ -1,3 +1,4 @@
+import { assetUrl } from "../lib/assets";
 import type { ReactNode } from "react";
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
@@ -8,7 +9,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <div className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <img
-            src="./favicon.png"
+            src={assetUrl("favicon.png")}
             alt=""
             className="h-10 w-10 rounded-lg bg-white p-0.5 ring-1 ring-slate-200 dark:ring-slate-700"
           />
